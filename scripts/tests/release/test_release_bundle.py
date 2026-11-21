@@ -28,8 +28,12 @@ def make_package(root: Path) -> Path:
     (package / "scripts" / "meta").mkdir(parents=True)
     (package / "dist" / "lvgl" / "9.6").mkdir(parents=True)
     (package / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
-    (package / "console" / "entrypoints" / "cli.py").write_text("print('x')\n", encoding="utf-8")
-    (package / "scripts" / "meta" / "VERSION.json").write_text("{}\n", encoding="utf-8")
+    (package / "console" / "entrypoints" / "cli.py").write_text(
+        "print('x')\n", encoding="utf-8"
+    )
+    (package / "scripts" / "meta" / "VERSION.json").write_text(
+        "{}\n", encoding="utf-8"
+    )
     (package / "dist" / "lvgl" / "9.6" / "manifest.json").write_text(
         json.dumps(SDK_MANIFEST, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -156,6 +160,53 @@ class ManifestContractTest(unittest.TestCase):
             self.assertEqual(manifest, payload)
 
 
+class SifliOverlayTest(unittest.TestCase):
+    def test_shared_host_modules_are_copied(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            repo = Path(raw)
+            shared = repo / "chip-adapt" / "host"
+            shared.mkdir(parents=True)
+            for name in (
+                "jobs.py",
+                "http_layer.py",
+                "timeutil.py",
+                "flasher_web.py",
+            ):
+                (shared / name).write_text("# shared\n", encoding="utf-8")
+            (shared / "flash_web").mkdir()
+            (shared / "flash_web" / "index.html").write_text(
+                "<!doctype html>\n", encoding="utf-8"
+            )
+            (shared / "docs").mkdir()
+            (shared / "docs" / "shot.png").write_bytes(b"png")
+
+            sifli_host = repo / "chip-adapt" / "sifli" / "host"
+            sifli_host.mkdir(parents=True)
+            (sifli_host / "server.py").write_text(
+                "# server\n", encoding="utf-8"
+            )
+            (repo / "chip-adapt" / "README.md").write_text(
+                "# chip-adapt\n", encoding="utf-8"
+            )
+            package = repo / "package"
+            (package / "bin").mkdir(parents=True)
+
+            with mock.patch.object(
+                release_bundle,
+                "run_command",
+                return_value=mock.Mock(returncode=1),
+            ):
+                release_all._overlay_sifli(package, repo, "0.2.0")
+
+            target = package / "chip-adapt" / "host"
+            self.assertTrue((target / "jobs.py").is_file())
+            self.assertTrue((target / "http_layer.py").is_file())
+            self.assertTrue((target / "timeutil.py").is_file())
+            self.assertTrue((target / "flasher_web.py").is_file())
+            self.assertTrue((target / "flash_web" / "index.html").is_file())
+            self.assertFalse((target / "docs").exists())
+
+
 class ReleaseAllArtifactsTest(unittest.TestCase):
     def test_each_zip_gets_checksum_manifest_and_summary(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -167,7 +218,9 @@ class ReleaseAllArtifactsTest(unittest.TestCase):
                 paths.REPO_ROOT / "scripts" / "meta" / "versions.json",
                 repo / "scripts" / "meta" / "versions.json",
             )
-            source_before = (repo / "scripts" / "meta" / "versions.json").read_bytes()
+            source_before = (
+                repo / "scripts" / "meta" / "versions.json"
+            ).read_bytes()
 
             def fake_stage(
                 repo_arg, package, *, tool_version, smoke, force_build, plan
@@ -183,9 +236,9 @@ class ReleaseAllArtifactsTest(unittest.TestCase):
                     "{}\n", encoding="utf-8"
                 )
                 (package / "dist" / "lvgl" / "9.6").mkdir(parents=True)
-                (package / "dist" / "lvgl" / "9.6" / "manifest.json").write_text(
-                    json.dumps(SDK_MANIFEST) + "\n", encoding="utf-8"
-                )
+                (
+                    package / "dist" / "lvgl" / "9.6" / "manifest.json"
+                ).write_text(json.dumps(SDK_MANIFEST) + "\n", encoding="utf-8")
                 return {
                     "engine": {"status": "reused"},
                     "shared": {},
@@ -224,7 +277,8 @@ class ReleaseAllArtifactsTest(unittest.TestCase):
                 )
 
             self.assertEqual(
-                (repo / "scripts" / "meta" / "versions.json").read_bytes(), source_before
+                (repo / "scripts" / "meta" / "versions.json").read_bytes(),
+                source_before,
             )
             self.assertEqual(summary["schema"], "lvgl-verify-loop-release-v2")
             expected = {
@@ -265,7 +319,9 @@ class ReleaseAllArtifactsTest(unittest.TestCase):
                 )
                 self.assertEqual(summary[key]["manifest"], str(manifest_path))
                 payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-                self.assertEqual(payload["schema"], "lvgl-verify-loop-release-v1")
+                self.assertEqual(
+                    payload["schema"], "lvgl-verify-loop-release-v1"
+                )
                 self.assertEqual(set(payload["files"]), files)
                 self.assertEqual(payload["sha256"], digest)
                 self.assertEqual(payload["package"]["file_count"], len(files))

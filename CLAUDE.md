@@ -43,12 +43,17 @@ python -I scripts/release_all.py --out dist/release --force-build --json
 
 # 上传 Release 资产（token 只从环境变量读取）
 #   set GITHUB_TOKEN=...   /   set GITEE_TOKEN=...
-python -I scripts/upload_release.py --version 0.2.2 --replace --json
+python -I scripts/upload_release.py --version 0.2.3 --replace --json
 python -I scripts/upload_release.py --dry-run --json
 
 # Gitee → GitHub 强制镜像（分支 + 标签）
 python -I scripts/sync_github.py --dry-run
 python -I scripts/sync_github.py
+
+# 发布链路自检（版本号一致性 / 包内容 / 真实安装 / 线上资产）
+python -I scripts/publish_check.py --stage version --json
+python -I scripts/publish_check.py --stage install --json
+python -I scripts/publish_check.py --json                       # 四个 stage 全跑
 
 # 只读会话证据（不启动 engine / 网页）
 python -I console/entrypoints/session_report.py --latest --log-tail 3
@@ -68,7 +73,7 @@ python -I scripts/launchers/build.py
 # 新建应用骨架
 python -I scripts/new_app.py myapp --dry-run
 
-# 静态检查与格式化（ruff / clang-format / cppcheck；细节见 console/README.md）
+# 静态检查与格式化（ruff / clang-format / cppcheck / comments；细节见 console/README.md）
 python -I scripts/lint.py check --json
 python -I scripts/lint.py check --files console/web/routes.py
 python -I scripts/lint.py format --files user/app/coffee/coffee_ui.c
@@ -76,10 +81,13 @@ python -I scripts/lint.py format --files user/app/coffee/coffee_ui.c
 # 一键回归：lint + 契约快照 + 全量测试 + 发布包冒烟
 python -I scripts/verify.py --json
 
-# 全量测试（单元 + 真实 engine 集成；需要六套 LVGL 源码）
-python -I scripts/tests/run_tests.py
+# 测试分层：默认只跑快层（~65 s / 810 个），慢层显式选择
+python -I scripts/tests/run_tests.py                    # fast（默认）
+python -I scripts/tests/run_tests.py --tier engine       # 真 engine 集成（128 个）
+python -I scripts/tests/run_tests.py --tier integration  # 真构建 / 发布包（3 个）
+python -I scripts/tests/run_tests.py --tier all          # 全量 941 个，verify.py 用
 
-# 单个测试模块（tests 是包，用完整模块名）
+# 单个测试模块（tests 是包，用完整模块名；显式名字不受 --tier 过滤）
 python -I scripts/tests/run_tests.py scripts.tests.control.test_scenario
 
 # 外部契约快照 / 版本边界 / API 导航校验
@@ -103,9 +111,9 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 - `session_report.py` 与 CLI `--json` 共用 `session_index`；只给证据，不做判定。视觉输出必须显式给 `--out`，且不能写入会话证据目录。
 - `release_all.py` 只产出两个 zip；`release.py` 才产出解包目录、`.sha256` 与 release manifest。两者在 engine 源码、`user/app`、宿主 SDK manifest 与 GCC 版本摘要未变时复用 `dist/release/lvgl_<token>/`；`--force-build` 强制重建。
 - `upload_release.py` 只读 `GITHUB_TOKEN` / `GITEE_TOKEN`；`--replace` 删除同名旧资产，`--notes-file` 不传时保留线上 Release 正文。
-- 环境变量：`LVGL_VERIFY_LOOP_LVGL_VERSION`（默认 9.6）、`LVGL_VERIFY_LOOP_LVGL_SRC`、`LVGL_VERIFY_LOOP_ZLIB_SRC`、`LVGL_VERIFY_LOOP_LIBPNG_SRC`、`LVGL_VERIFY_LOOP_SESSIONS_ROOT`、`LVGL_VERIFY_LOOP_MAX_FRAMES`、`LVGL_VERIFY_LOOP_MAX_LOG_BYTES`、`LVGL_VERIFY_LOOP_ENCODE_BUDGET_BYTES`、`LVGL_VERIFY_LOOP_DEMO`、`LVGL_VERIFY_LOOP_APPS_DIR`、`LVGL_VERIFY_LOOP_GCC`。
+- 环境变量：`LVGL_VERIFY_LOOP_LVGL_VERSION`（默认 9.6）、`LVGL_VERIFY_LOOP_LVGL_SRC`、`LVGL_VERIFY_LOOP_ZLIB_SRC`、`LVGL_VERIFY_LOOP_LIBPNG_SRC`、`LVGL_VERIFY_LOOP_SESSIONS_ROOT`、`LVGL_VERIFY_LOOP_BUILD_ROOT`、`LVGL_VERIFY_LOOP_MAX_FRAMES`、`LVGL_VERIFY_LOOP_MAX_LOG_BYTES`、`LVGL_VERIFY_LOOP_ENCODE_BUDGET_BYTES`、`LVGL_VERIFY_LOOP_DEMO`、`LVGL_VERIFY_LOOP_APPS_DIR`、`LVGL_VERIFY_LOOP_GCC`。
 - 构建依赖：预编译模式只需 GCC 与 `dist/lvgl/<version>`；源码模式还需要 CMake 3.20+、Ninja，首次构建需要拉取 `engine/third_party/` 的 zlib/libpng 源码。
-- 单元测试用 fake engine / session fixture；`*IntegrationTest` 会真实构建 engine，由同一次 `run_tests.py` 执行。`run_tests.py` 只跑全量；单个模块用 `python -I scripts/tests/run_tests.py scripts.tests.<domain>.<module>`。
+- 测试分三层，分类表在 `scripts/tests/run_tests.py`（`ENGINE_CLASSES` / `INTEGRATION_CLASSES`，按**类**而非模块，因为同一文件里混有快慢测试）。默认 `fast` 层约 65 s；`engine` 层跑真 engine 与真构建；`integration` 层跑发布包与预编译端到端。新增慢测试必须登记进分类表，否则会拖慢默认层。`verify.py` 与发布前回归用 `--tier all`。显式给出测试名时不做层过滤。
 
 ## 架构
 
@@ -134,11 +142,12 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 - `console/`：Python 控制层。`control/`、`web/`、`appmgr/`、`assets/` 四个域包，`entrypoints/` 放 `cli.py`、`serve.py`、`serve.pyw`、`assets_tool.py`、`session_report.py`、`feedback.py`；`paths.py`、`scenario.py`、`versions.py`、`digest.py`、`png_codec.py` 是共享模块。`console/README.md` 是工具用法。
 - `engine/`：C engine 源码。`core/`（main、protocol、session、timeline、window）、`render/`（capture、frame_*、json、png_writer）、`adapter/`（adapter_*、`lv_conf.h`），以及 vendored FreeType 头/库。
 - `scripts/`：维护与版本脚本。`scripts/launchers/` 是 Windows 双击启动器、图标生成器与构建脚本。`scripts/release_tools_README.md` 是发布包内 `scripts/README.md` 的替代版本。`scripts/upload_release.py` 只给维护者用，不进发布包。
-- `user/app/`：用户只写 `user/app/**/*.c`（入口 `void app_create(void)`；在 `user/app/app.c` 的 `apps[]` 登记）与 `user/scenarios/`；应用资源头放在各自的 `user/app/<name>/`，没有公共资源目录。写应用先看 `user/app/GUIDE.md`。`.trash/` 是管理台回收站，不参与构建。
-- `user/scenarios/`：场景 JSON；工具层不写死应用名，应用列表来自 `user/scenarios/*.json` 的 `app` 字段和 `user/app/app.c` 的 `apps[]` 表。
-- `docs/`：`skill/SKILL.md` 与 `skill/api-nav/`（每版本 API 导航）、`licenses/`（第三方许可）、`assets/docs.css`；SiFli 能力索引在 `chip-adapt/docs/sifli.html`。
+- `user/app/`：用户只写 `user/app/**/*.c` 与 `user/scenarios/`；应用资源头放在各自的 `user/app/<name>/`，没有公共资源目录。应用目录默认不需要任何 JSON——目录名即应用名，入口按 `void <name>_create(void)` 推导；只有入口名偏离约定时才在该目录写 `app.json`。跨应用约束（当前只有 `default`）在根级 `user/app/app.json`。写应用先看 `user/app/GUIDE.md`。`.trash/` 是管理台回收站，不参与构建。
+- `user/scenarios/`：场景 JSON；工具层不写死应用名，应用列表来自 `user/app/` 的目录发现和 `user/scenarios/*.json` 的 `app` 字段。
+- `docs/`：`skill/SKILL.md` 与 `skill/api-nav/`（每版本 API 导航）、`licenses/`（第三方许可）、`assets/docs.css`；`RELEASE.md` 是维护者发布 runbook；SiFli 能力索引在 `chip-adapt/docs/sifli.html`。
 - `chip-adapt/sifli/`：SiFli 导出适配层。`chip-adapt/README.md` 是区域路由，`chip-adapt/sifli/README.md` 是适配层入口；`chip-adapt/vendor/` 是外部下载物（只读，清单见其 README）；`chip-adapt/exports/` 是导出生成物。`chip-adapt/sifli/export.py` 把 `user/app` 按 LVGL 9.4 基线导出到 `chip-adapt/exports/<app>/`；共享源码仍以 `user/app` 为唯一真源。
-- `chip-adapt/sifli/host/`：黄山派串口 + 烧录上位机，用法见其 README；双击入口是 `chip-adapt/sifli/tools/SiFli-Host.exe`。
+- `chip-adapt/sifli/host/`：黄山派串口 + 烧录上位机，用法见其 README；双击入口是 `chip-adapt/sifli/launcher/SiFli-Host.exe`。
+- `chip-adapt/esp32/host/`：ESP32-C6 串口/Wi-Fi/蓝牙上位机与烧录入口，用法见其 README；PERF TAPE 面板在 `host/perf/perf_gui.py`，双击入口是 `chip-adapt/esp32/launcher/PerfTape.exe`（等价于 `python -I chip-adapt/esp32/host/launch.py`）。
 - `engine/lvgl/<version>/`：LVGL 源码，不进 Git；用 `fetch_lvgl.py` 下载。要改 LVGL 时把 unified diff 放进 `engine/lvgl/patches/<version>/`，由 `fetch_lvgl.py` 应用；不要直接修改已安装的源码树。
 - `dist/lvgl/<version>/`：预编译宿主 SDK（静态库、公共头、`lv_conf.h`、`lvgl-verify-loop-host-sdk-v1` manifest），由 `scripts/export_sdk.py` 生成；不进 Git。
 - `scripts/meta/`：包元数据；`versions.json` 是版本索引（`lvgl-verify-loop-versions-v2`），发布包还含 `VERSION.json`。
@@ -150,11 +159,10 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 
 - 工具不输出 pass/fail、baseline、approval、acceptance；人类在聊天里给验收标准。
 - 没有对象树、`inspect`、属性读取、`set`、`param`；精确状态只能由用户 C 代码 `printf` 到 `engine.log`。
-- 用户入口固定为 `app_create(void)`；`user/app/**/*.c` 递归收集并全部编译，应用变体在 `user/app/app.c` 的 `apps[]` 表登记。
-- 工具层不写死应用名；应用列表来自 `user/scenarios/*.json` 的 `app` 字段和 `user/app/app.c` 的 `apps[]` 表。
-- 管理台的删除保护名单（`console/appmgr/policy.py` 的 `PROTECTED_APPS` /
-  `PROTECTED_SCENARIOS`）是显式策略，不是构建层的应用发现；内置应用或场景
-  变更时同步更新该名单。
+- 用户入口固定为 `app_create(void)`；`user/app/**/*.c` 递归收集并全部编译。应用由 `user/app/<name>/` 目录自动发现：目录内声明了 `void <name>_create(void)` 即为应用，入口名偏离约定时在该目录放 `app.json` 声明 `entry`；构建生成 `user/app/app_registry.inc`，没有需要登记应用名的中心表。
+- 工具层不写死应用名；应用列表来自 `user/app/` 下的目录发现和 `user/scenarios/*.json` 的 `app` 字段。
+- 跨应用的唯一性约束只在根级 `user/app/app.json` 声明（当前只有 `default`）；加删应用永远不需要改它。
+- 管理台只保护根级 `app.json` 指定的 `default` 应用；没有 `PROTECTED_APPS` / `PROTECTED_SCENARIOS` 静态名单，添加或删除应用不需要改 `console/appmgr/policy.py`。
 - 不静默自动重建旧 engine；`--no-build` 遇到旧 engine 时直接报错并提示用 `--build` 重建。
 - 不改已安装的 `engine/lvgl/<version>/`；要改 LVGL 就把 unified diff 放进 `engine/lvgl/patches/<version>/`，由 `fetch_lvgl.py` 应用。
 - 不引入第二套协议客户端；CLI、网页与 `session_report.py` 都走 `Runtime` / `Recording` / `session_index`。
@@ -166,6 +174,7 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 
 - 中文回复；使用 `CONTEXT.md` 术语。
 - 改完 `.py` / `.c` / `.h` 后跑 `python -I scripts/lint.py check --files <改过的路径>`；项目级 PostToolUse hook 已配置为 check-only，不会自动改文件。
+- **不写注释**：`comments` 检查禁止源码里的注释与 docstring（C 的 `//`、`/* */`，Python 的 `#` 与三种 docstring）。工具指令类注释例外：shebang、`# noqa:`、`# type:`、`# pragma:`、`// cppcheck-suppress`；需要说明设计时写进 `console/README.md` 或 `docs/`，不写进源码。
 - 不要直接跑 `ruff format .` 或 `clang-format -i -r`；统一走 `lint.py format`，它按规则跳过生成文件、vendored 与构建目录。生成文件识别以 `Generated by` / `Generated from` / `do not edit` 标记为准。
 - cppcheck 默认只查 `engine/`；`user/app` 单文件 cppcheck 约 84–90 秒，只在专项审计时用 `--cppcheck-user-app`。MISRA 默认关闭。
 - `scripts/lint.py` 与根目录 `pyproject.toml` / `.clang-format` 不进入发布包；`release.py` 的 allowlist 已登记。

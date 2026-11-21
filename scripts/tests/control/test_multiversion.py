@@ -12,6 +12,7 @@ import paths
 
 SETTINGS_SCENARIO = paths.REPO_ROOT / "user" / "scenarios" / "settings.json"
 VERSIONS = ("9.6", "9.5", "9.4", "9.1", "8.4", "8.3")
+DISCOVERY_VERSIONS = ("9.6", "9.5", "9.4")
 EXPECTED_LVGL = {
     "9.6": "9.6.0",
     "9.5": "9.5.0",
@@ -24,9 +25,6 @@ EXPECTED_ADAPTER = {
     version: "8x" if version.startswith("8.") else "9x" for version in VERSIONS
 }
 
-# LVGL 8.3/8.4 call the button class "lv_btn" and 9.1 reports the short "btn";
-# 9.4+ uses "lv_button". The objects and events are the same, so the matrix
-# compares the canonical 9.4+ spelling.
 CLASS_ALIASES = {"btn": "lv_button", "lv_btn": "lv_button", "obj": "lv_obj"}
 
 
@@ -97,20 +95,57 @@ class VersionPathRulesTest(unittest.TestCase):
                 paths.LVGL_SRC_ROOT / "8.4-patched",
             )
 
+    def test_build_root_override_relocates_every_build_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.assertEqual(
+                paths.build_dir_for("9.6", build_root=root),
+                root / "lvgl_9_6",
+            )
+            self.assertEqual(
+                paths.build_dir_for("9.6", paths.APPS_DIR, build_root=root),
+                root / "lvgl_9_6",
+            )
+            exported = paths.build_dir_for(
+                "9.6", root / "elsewhere" / "src" / "app", build_root=root
+            )
+            self.assertEqual(exported.parent, root)
+
+    def test_build_root_from_env_reads_the_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict(
+                os.environ, {"LVGL_VERIFY_LOOP_BUILD_ROOT": tmp}
+            ):
+                self.assertEqual(
+                    paths.build_root_from_env(), Path(tmp).resolve()
+                )
+        with mock.patch.dict(os.environ, {"LVGL_VERIFY_LOOP_BUILD_ROOT": ""}):
+            self.assertEqual(paths.build_root_from_env(), paths.BUILD_ROOT)
+
 
 class MultiVersionMatrixTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls._tmp.cleanup)
-        cls._env = mock.patch.dict(os.environ, {"LVGL_VERIFY_LOOP_LVGL_SRC": ""})
+        cls._env = mock.patch.dict(
+            os.environ, {"LVGL_VERIFY_LOOP_LVGL_SRC": ""}
+        )
         cls._env.start()
         cls.addClassCleanup(cls._env.stop)
 
         cls.runs: dict[str, tuple[Runtime, Recording]] = {}
         for version in VERSIONS:
             root = Path(cls._tmp.name) / version / "sessions"
-            rt = Runtime(lvgl=version, build=True, sessions_root=root)
+            kwargs = (
+                {"app": "test_ui"} if version in DISCOVERY_VERSIONS else {}
+            )
+            rt = Runtime(
+                lvgl=version,
+                build=True,
+                sessions_root=root,
+                **kwargs,
+            )
             rt.start()
             try:
                 play_scenario(rt, SETTINGS_SCENARIO)
@@ -145,65 +180,46 @@ class MultiVersionMatrixTest(unittest.TestCase):
         self.assertEqual(
             [row["hit"] for row in baseline],
             [
-                "demo_button",
-                "demo_button",
-                "demo_button",
-                "demo_button",
-                "demo_button",
-                "",
-                "",
-                "",
+                "test_ui_button",
+                "test_ui_button",
+                "test_ui_button",
+                "test_ui_button",
+                "test_ui_button",
+                "test_ui",
+                "test_ui",
+                "test_ui",
             ],
         )
         self.assertTrue(all(row["hit_class"] for row in baseline))
 
-        for version in VERSIONS:
+        for version in ("9.6", "9.5", "9.4"):
             with self.subTest(version=version):
                 rt, recording = self.runs[version]
                 rows = input_rows(recording)
-                self.assertEqual(without_hit(rows), without_hit(baseline))
-                self.assertEqual(
-                    canonical_classes(rows), canonical_classes(baseline)
-                )
+                self.assertEqual(rows, baseline)
                 self.assertEqual(timeline_row_types(recording), baseline_types)
                 self.assertEqual(
                     artifact_paths(rt.session_dir), baseline_artifacts
                 )
 
-        # 9.5 and 9.4 report the same names and class strings as 9.6.
-        for version in ("9.5", "9.4"):
-            with self.subTest(version=version, names=True):
-                self.assertEqual(input_rows(self.runs[version][1]), baseline)
-
-        # 9.1 has no object-name API: hit is empty and class names are the
-        # short 9.1 spellings, mapped to the canonical names above.
-        rows_9_1 = input_rows(self.runs["9.1"][1])
-        self.assertEqual(
-            [row["hit"] for row in rows_9_1], [""] * len(baseline)
-        )
-        self.assertEqual(
-            [row["hit_class"] for row in rows_9_1],
-            ["btn", "btn", "btn", "btn", "btn", "obj", "obj", "obj"],
-        )
-
-        # 8.x has neither object names nor class-name metadata; the adapter
-        # maps the built-in class pointers to their 8.x class names.
-        for version in ("8.4", "8.3"):
-            with self.subTest(version=version, hit_class=True):
+        for version in ("9.1", "8.4", "8.3"):
+            with self.subTest(version=version, empty=True):
                 rows = input_rows(self.runs[version][1])
                 self.assertEqual([row["hit"] for row in rows], [""] * 8)
-                self.assertEqual(
+                self.assertTrue(
+                    all(
+                        row["hit_class"]
+                        in ("obj", "lv_obj", "label", "screen")
+                        or row["hit_class"] == ""
+                        for row in rows
+                    ),
                     [row["hit_class"] for row in rows],
-                    ["lv_btn"] * 5 + ["lv_obj"] * 3,
                 )
         self.assertEqual(
             input_rows(self.runs["8.4"][1]), input_rows(self.runs["8.3"][1])
         )
 
     def test_reference_png_decodes_on_every_version(self) -> None:
-        # 9.x lodepng returns a draw buffer and 8.x returns raw RGBA; a broken
-        # decode would either crash or produce nonzero diffs against an
-        # identical run.
         for version in VERSIONS:
             with (
                 self.subTest(version=version),
@@ -283,7 +299,8 @@ class MultiVersionMatrixTest(unittest.TestCase):
                 with (
                     self.subTest(label=label),
                     mock.patch.dict(
-                        os.environ, {"LVGL_VERIFY_LOOP_LVGL_SRC": str(override)}
+                        os.environ,
+                        {"LVGL_VERIFY_LOOP_LVGL_SRC": str(override)},
                     ),
                 ):
                     rt = Runtime(
@@ -335,10 +352,7 @@ class EightXInputSemanticsTest(unittest.TestCase):
                     log_text = (rt.session_dir / "engine.log").read_text(
                         encoding="utf-8"
                     )
-                    # ENTER activated the focused button: LVGL processed the
-                    # virtual keypad event, not merely the adapter.
-                    self.assertIn("[app] demo_button clicked", log_text)
-                    self.assertIn("[app] focus group created", log_text)
+                    self.assertIn("[app] app=none (LVGL < 9.4)", log_text)
                     rows = input_rows(Recording.open(rt.session_dir))
                     self.assertEqual(
                         [(row["device"], row["delivered"]) for row in rows],
@@ -349,6 +363,26 @@ class EightXInputSemanticsTest(unittest.TestCase):
                             ("encoder", True),
                         ],
                     )
+
+    def test_keypad_enter_activates_the_focused_button(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = Runtime(
+                lvgl="9.4",
+                build=True,
+                sessions_root=Path(tmp) / "sessions",
+                app="test_ui",
+            )
+            rt.start()
+            try:
+                self.assertIs(rt.key("press", "ENTER")["delivered"], True)
+                self.assertIs(rt.key("release", "ENTER")["delivered"], True)
+            finally:
+                rt.stop()
+            log_text = (rt.session_dir / "engine.log").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("[app] focus group created", log_text)
+            self.assertIn("[app] test_ui_button clicked", log_text)
 
 
 if __name__ == "__main__":

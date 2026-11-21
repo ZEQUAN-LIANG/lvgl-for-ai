@@ -1,10 +1,9 @@
-
 #include "xhs_ui.h"
 
 #include <stdint.h>
 #include <stdio.h>
 
-#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 4
 
 typedef struct {
     const char * name;

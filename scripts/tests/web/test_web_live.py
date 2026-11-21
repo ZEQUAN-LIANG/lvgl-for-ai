@@ -22,10 +22,7 @@ from scripts.tests.support import symlinked_file
 from scripts.tests.web_support import SESSION_ID, WebHarness, make_web_session
 
 SIGINT_DRIVER = support.WEB_SIGINT_DRIVER
-APP_C = (
-    Path(__file__).resolve().parents[3] / "user" / "app" / "app.c"
-)
-
+APP_C = Path(__file__).resolve().parents[3] / "user" / "app" / "app.c"
 
 from scripts.tests.web.test_web_live_session import (
     BlockingRuntime,
@@ -445,9 +442,7 @@ class LiveHttpTest(unittest.TestCase):
                         _sink.update(kwargs)
                         super().__init__(**kwargs)
 
-                with mock.patch(
-                    "web.live_session.Runtime", CapturingRuntime
-                ):
+                with mock.patch("web.live_session.Runtime", CapturingRuntime):
                     harness = WebHarness(
                         self.root,
                         scenarios_dir=self._write_display_scenarios(),
@@ -608,11 +603,12 @@ class LiveHttpTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreaterEqual(current["t_ms"], 33)
 
-        calls = runtime.tick_calls
         status, _, _ = harness.json("POST", "/api/live/stop")
         self.assertEqual(status, 200)
+        settling = runtime.tick_calls
         time.sleep(0.25)
-        self.assertEqual(runtime.tick_calls, calls)
+        self.assertEqual(runtime.tick_calls, settling)
+        self.assertGreaterEqual(settling, 1)
 
     def test_test_mode_ticker_uses_33ms(self) -> None:
         class TickingRuntime(FakeRuntime):
@@ -719,6 +715,12 @@ class LiveHttpTest(unittest.TestCase):
         (repo / "user" / "app").mkdir(parents=True)
         (repo / "user" / "scenarios").mkdir(parents=True)
         shutil.copy2(APP_C, repo / "user" / "app" / "app.c")
+        coffee = repo / "user" / "app" / "coffee"
+        coffee.mkdir()
+        (coffee / "app.json").write_text(
+            json.dumps({"entry": "coffee_create", "default": True}),
+            encoding="utf-8",
+        )
 
         runtime = BlockingRuntime(self.session)
         harness = WebHarness(

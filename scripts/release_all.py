@@ -1,16 +1,3 @@
-"""Build the two default release bundles.
-
-The default release contains exactly two zips:
-
-- ``full``: one package with all six LVGL versions and their prebuilt engines.
-- ``full-sifli``: the same package plus the self-developed SiFli tools.
-
-There are no per-version packs, no release notes and no upload scripts in the
-release directory.  Tokens are never part of this build.  Files that are
-identical in every host SDK (the FreeType DLL, its import library and the
-shared zlib/libpng/FreeType headers) are stored once under ``dist/lvgl/common``.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -116,19 +103,22 @@ def _ensure_sdk(repo: Path, version: str) -> Path:
 def _stage_intro_app(repo: Path, target: Path) -> None:
     source = repo / "user" / "app"
     target.mkdir(parents=True)
-    for name in ("app.h", "lvgl_compat.h"):
+    for name in ("app.h", "app_registry_lookup.h", "lvgl_compat.h"):
         shutil.copy2(source / name, target / name)
     shutil.copytree(source / "intro", target / "intro")
+    (target / "app.json").write_text(
+        json.dumps({"default": "intro"}, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     shutil.copy2(repo / "scripts" / "release_app.c", target / "app.c")
 
 
 def _stage_legacy_app(repo: Path, target: Path) -> None:
     source = repo / "user" / "app"
     target.mkdir(parents=True)
-    for name in ("app.c", "app.h", "lvgl_compat.h"):
+    for name in ("app.c", "app.h", "app_registry_lookup.h", "lvgl_compat.h"):
         shutil.copy2(source / name, target / name)
-    for name in ("demo", "asset_probe"):
-        shutil.copytree(source / name, target / name)
+    shutil.copytree(source / "test_ui", target / "test_ui")
 
 
 def _release_build_dir(repo: Path, version: str) -> Path:
@@ -193,7 +183,9 @@ def _copy_engine(package: Path, repo: Path, version: str) -> None:
     target.mkdir(parents=True, exist_ok=True)
     shutil.copy2(engine, target / engine.name)
     manifest = json.loads(
-        (repo / "dist" / "lvgl" / version / "manifest.json").read_text(encoding="utf-8")
+        (repo / "dist" / "lvgl" / version / "manifest.json").read_text(
+            encoding="utf-8"
+        )
     )
     for name in manifest.get("runtime_dlls", []):
         source = repo / "dist" / "lvgl" / version / "lib" / name
@@ -266,7 +258,7 @@ def _stage_full_package(
                         repo / "user" / "scenarios" / "settings.json",
                         scenario,
                     )
-                    markers = ("[app] demo_button clicked",)
+                    markers = ("[app] app_create",)
                 else:
                     scenario = package / "user" / "scenarios" / "intro.json"
                     markers = (
@@ -343,6 +335,14 @@ def _overlay_sifli(package: Path, repo: Path, tool_version: str) -> None:
             target_root / "sifli" / "host",
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns(*HOST_IGNORE),
+        )
+    shared = chip / "host"
+    if shared.is_dir():
+        shutil.copytree(
+            shared,
+            target_root / "host",
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns(*HOST_IGNORE, "docs"),
         )
     vendor_readme = chip / "vendor" / "README.md"
     if vendor_readme.is_file():
@@ -491,7 +491,9 @@ def build_release(
             digest=full_sha,
         )
 
-        sifli_package = root / "chip-adapt" / "sifli" / release_bundle.PACKAGE_DIR_NAME
+        sifli_package = (
+            root / "chip-adapt" / "sifli" / release_bundle.PACKAGE_DIR_NAME
+        )
         shutil.copytree(package, sifli_package)
         _overlay_sifli(sifli_package, repo, tool_version)
         sifli_zip = out / FULL_SIFLI_ASSET.format(version=tool_version)

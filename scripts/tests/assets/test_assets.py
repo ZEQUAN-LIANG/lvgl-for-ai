@@ -120,7 +120,9 @@ class VersionTest(unittest.TestCase):
             root = Path(tmp) / "repo"
             (root / "dist" / "lvgl" / "9.4").mkdir(parents=True)
             (root / "engine" / "lvgl" / "8.4").mkdir(parents=True)
-            with mock.patch.dict(os.environ, {"LVGL_VERIFY_LOOP_LVGL_VERSION": ""}):
+            with mock.patch.dict(
+                os.environ, {"LVGL_VERIFY_LOOP_LVGL_VERSION": ""}
+            ):
                 self.assertEqual(resolve_lvgl_version(root, "auto"), "9.4")
             self.assertEqual(resolve_lvgl_version(root, "8.4"), "8.4")
             self.assertTrue(version_available(root, "9.4"))
@@ -559,7 +561,9 @@ class CliTest(unittest.TestCase):
             )
             self.assertEqual(code, 0, err)
             self.assertTrue(out_path.is_file())
-            self.assertTrue((app_dir / "assets.json").is_file())
+            self.assertTrue(
+                (root / "user" / ".cache" / "assets" / "demo.json").is_file()
+            )
 
     def test_missing_app_is_an_error(self) -> None:
         with _tempdir() as tmp:

@@ -1,27 +1,3 @@
-"""Build the distributable skill zip from this workspace.
-
-One command produces the package directory, zip, ``.sha256`` and release
-manifest.  The unpacked skill directory stays under the output directory
-(``dist/release/lvgl-verify-loop/``) next to the zip, so it can be inspected or run
-without extracting.  The default package is host-only: tool layer, ``user/``,
-the prebuilt host SDK, a prebuilt engine, ``bin/lvgl.cmd`` and ``SKILL.md``.
-The skill root contains only ``SKILL.md``: metadata lives in ``scripts/meta/``,
-licenses in ``docs/licenses/`` and documentation assets in ``docs/``.  LVGL source,
-third-party source, sessions, tests and chip adapter trees never enter the
-package.
-
-Prebuilt engines are cached under ``dist/release/lvgl_<token>/`` and reused
-until their source, host SDK or compiler digest changes; ``--force-build``
-rebuilds them.  Smoke runs inside the staging directory from an unrelated
-working directory before the zip is written: ``--no-build``, a prebuilt build,
-and the web server.  ``--skip-smoke`` exists only for development.
-
-Usage::
-
-    python -I scripts/release.py
-    python -I scripts/release.py --lvgl 9.6 --out release --json
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -66,10 +42,13 @@ DEFAULT_LVGL = versions.default()
 SMOKE_SCENARIO = Path("user") / "scenarios" / "intro.json"
 RELEASE_INTRO_APP = "intro"
 RELEASE_SCENARIOS = ("intro.json",)
-RELEASE_APP_FILES = ("app.h", "lvgl_compat.h", "README.md", "GUIDE.md")
+RELEASE_APP_FILES = (
+    "app.h",
+    "app_registry_lookup.h",
+    "lvgl_compat.h",
+    "GUIDE.md",
+)
 RELEASE_APP_DIRS = (RELEASE_INTRO_APP,)
-RELEASE_USER_README = SCRIPTS_DIR / "release_user_app_README.md"
-RELEASE_TOOLS_README = SCRIPTS_DIR / "release_tools_README.md"
 TOOL_RELEASE_EXCLUDE_FILES = (
     "README.md",
     "assets/vendor/README.md",
@@ -80,7 +59,7 @@ PACKAGE_TOOLS_FILES = (
 )
 RELEASE_ENGINE_CACHE_DIR = Path("dist") / "release"
 RELEASE_ENGINE_SCHEMA = "lvgl-verify-loop-release-engine-v1"
-RELEASE_ENGINE_SOURCE_SUFFIXES = frozenset({".c", ".h"})
+RELEASE_ENGINE_SOURCE_SUFFIXES = frozenset({".c", ".h", ".json", ".inc"})
 RELEASE_VIEWER = "LVGL-AI-Viewer.exe"
 RELEASE_VIEWER_PATH = Path("bin") / RELEASE_VIEWER
 RELEASE_META_DIR = Path("scripts") / "meta"
@@ -106,7 +85,6 @@ TOOL_EXCLUDE_DIRS = {"__pycache__", ".cache"}
 ENGINE_EXCLUDE_DIRS = {"__pycache__", "lvgl", "third_party"}
 APPS_EXCLUDE_DIRS = {".trash", "__pycache__"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".dump"}
-
 
 _run = release_bundle.run_command
 
@@ -311,6 +289,16 @@ def _release_engine_cache_matches(
     )
 
 
+def _write_staged_app_registry(user_app_dir: Path) -> None:
+
+    from appmgr import discovery
+
+    try:
+        discovery.write_registry(user_app_dir)
+    except discovery.DiscoveryError as exc:
+        raise BuildError(f"release: app discovery failed: {exc}") from exc
+
+
 def ensure_release_engine(
     *,
     repo_root: Path,
@@ -350,6 +338,7 @@ def ensure_release_engine(
         sdk = HostSdk.load(sdk_dir, expected_version=version)
         for source in sdk.runtime_dll_paths:
             shutil.copy2(source, build_dir / source.name)
+        _write_staged_app_registry(user_app_dir)
         return {
             "cache": str(cache_engine),
             "status": "reused",
@@ -403,6 +392,22 @@ def ensure_release_engine(
     }
 
 
+def _mark_release_default(apps_dir: Path) -> None:
+
+    path = apps_dir / "app.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    payload["default"] = RELEASE_INTRO_APP
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
 def stage_user_tree(repo_root: Path, package: Path) -> None:
     app_source = repo_root / "user" / "app"
     app_target = package / "user" / "app"
@@ -412,11 +417,6 @@ def stage_user_tree(repo_root: Path, package: Path) -> None:
         if not source_file.is_file():
             raise BuildError(f"release: user/app/{name} is missing")
         shutil.copy2(source_file, app_target / name)
-    if not RELEASE_USER_README.is_file():
-        raise BuildError(
-            "release: scripts/release_user_app_README.md is missing"
-        )
-    shutil.copy2(RELEASE_USER_README, app_target / "README.md")
     for name in RELEASE_APP_DIRS:
         source_dir = app_source / name
         if not source_dir.is_dir():
@@ -430,6 +430,7 @@ def stage_user_tree(repo_root: Path, package: Path) -> None:
     intro_readme = app_target / RELEASE_INTRO_APP / "README.md"
     if intro_readme.is_file():
         intro_readme.unlink()
+    _mark_release_default(app_target)
     release_app = SCRIPTS_DIR / "release_app.c"
     if not release_app.is_file():
         raise BuildError("release: scripts/release_app.c is missing")
@@ -504,11 +505,6 @@ def stage_package(
         if not source_file.is_file():
             raise BuildError(f"release: scripts/{name} is missing")
         shutil.copy2(source_file, tools_target / name)
-    if not RELEASE_TOOLS_README.is_file():
-        raise BuildError(
-            "release: scripts/release_tools_README.md is missing"
-        )
-    shutil.copy2(RELEASE_TOOLS_README, tools_target / "README.md")
     stage_user_tree(repo_root, package)
     copy_tree(repo_root / "docs" / "licenses", package / "docs" / "licenses")
     bin_target = package / "bin"
@@ -953,7 +949,9 @@ def release(
             repo_root=repo_root,
             force=True,
         )
-    with tempfile.TemporaryDirectory(prefix="lvgl-verify-loop-release-") as raw:
+    with tempfile.TemporaryDirectory(
+        prefix="lvgl-verify-loop-release-"
+    ) as raw:
         staging_package = Path(raw) / PACKAGE_DIR_NAME
         staged = stage_package(
             repo_root=repo_root,

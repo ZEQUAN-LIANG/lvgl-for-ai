@@ -1,7 +1,8 @@
 # 写一个应用变体
 
 本文只讲把界面代码写进 `user/app/` 的最小闭环。按版本的 API 细节见
-`docs/api-nav/<version>.md`；工具与证据的完整约定见包根 `SKILL.md`。
+`docs/skill/api-nav/<version>.md`；工具与证据的完整约定见 `docs/skill/SKILL.md`
+（发布包里是包根 `SKILL.md`）。
 
 命令从包根执行。改过 C 代码后必须重新构建，`--no-build` 只复用当前 engine。
 
@@ -97,20 +98,29 @@ void hello_create(void)
 - `printf` 进入会话的 `engine.log`；需要立即看到时加 `fflush(stdout)`。
 - 所有应用变体编译进同一个二进制：非 `static` 全局符号要加应用前缀。
 
-### 1.3 注册
+### 1.3 应用发现
 
-在 `user/app/app.c` 顶部 include，并在现有 `apps[]` 表里追加一行：
+不需要写任何元数据文件。目录名就是应用名，构建会扫描 `user/app/` 下的目录，
+只要目录内的源码声明了 `void hello_create(void)`，就生成 `user/app/app_registry.inc`，
+不需要改 `app.c` 或其他共享文件：
 
 ```c
-#include "hello/hello.h"
-
-static const app_entry_t apps[] = {
-    /* ... existing entries ... */
-    {"hello", hello_create},
-};
+/* user/app/hello/hello.c */
+void hello_create(void) { ... }
 ```
 
-名字必须与场景里的 `"app": "hello"` 完全一致。
+目录名 `hello` 必须与场景里的 `"app": "hello"` 完全一致。
+
+只有入口名偏离约定时才需要 `user/app/hello/app.json`：
+
+```json
+{
+  "entry": "hello_page_create"
+}
+```
+
+需要指定默认应用时改根级 `user/app/app.json` 的 `"default"`（全局只能有一个）；
+不设置时按应用名排序取第一个。
 
 ### 1.4 场景
 
@@ -172,8 +182,8 @@ lv_obj_set_style_text_font(label, &hello_font_24, 0);
 lv_image_set_src(image, &logo);
 ```
 
-- 资源头和源码同目录；`assets.json` 记录字体路径、字号、bpp、字符集和图片
-  SHA256，便于重放。
+- 资源头和源码同目录；`user/.cache/assets/<app>.json` 记录字体路径、字号、bpp、
+  字符集和图片 SHA256，便于重放（缓存目录，不进 Git；同样的信息也在生成头的注释里）。
 - `--scan-app` 收集应用字符串字面量里的字形；动态文本用 `--text-file` 或
   `--text`，中文优先用 `--text-file`。
 - 图片支持 `RGB565`、`ARGB8888`、`RGB888`、`A8`；`--cf auto` 按 alpha 自动选择。
@@ -215,7 +225,7 @@ lv_timer_create(tick_cb, 16, NULL);
 ### 多文件拆分
 
 `user/app/**/*.c` 会递归收集并全部编译，可以按 `page.c` / `ui.c` / `model.c`
-拆分；`app.c` 只需要 include 各应用的入口头文件。
+拆分；生成文件只声明 `<entry>(void)`，不需要在共享入口里 include 每个应用的头文件。
 
 ## 5. 约束与排错
 
@@ -231,7 +241,7 @@ lv_timer_create(tick_cb, 16, NULL);
 | 现象 | 先检查 |
 |---|---|
 | 网页下拉里没有新应用 | `user/scenarios/<name>.json` 是否存在、JSON 是否合法、顶层是否有 `app` |
-| engine 启动即退出，日志有 `unknown app=` | `apps[]` 名字与场景 `app` 是否完全一致 |
+| engine 启动即退出，日志有 `unknown app=` | 应用目录名与场景 `app` 是否一致；目录内是否声明了 `void <name>_create(void)`（或 `app.json` 的 `entry`）；构建日志里的 app discovery 错误 |
 | `build_error` | `user/sessions/<id>/build.log`；常见是 include 路径、版本门漏了、9.6 不存在的 API |
 | `link_error` | 声明了 `<name>_create` 但没有定义，或版本门把定义排除了 |
 | `harness_error` | 场景字段拼写、未知字段、类型不匹配 |
@@ -242,10 +252,11 @@ lv_timer_create(tick_cb, 16, NULL);
 ## 6. 提交前检查清单
 
 - [ ] 源文件在 `user/app/<name>/`，入口签名是 `void <name>_create(void)`
-- [ ] `user/app/app.c` 有 include 和 `apps[]` 注册行
+- [ ] 应用目录名与场景 `"app"` 一致，且目录内声明了 `void <name>_create(void)`（或 `app.json` 的 `entry` 指向它）
 - [ ] 只在 9.4+ 使用的代码有版本门
 - [ ] 全局符号带应用前缀或为 `static`
 - [ ] 交互控件已 `app_obj_set_name`，应用根已 `app_set_name`
 - [ ] `user/scenarios/<name>.json` 顶层写了 `"app": "<name>"`
 - [ ] 构建成功，`manifest.json` 的 `status` 为 `ok`
 - [ ] `engine.log` 有预期状态，`timeline.ndjson` 的 `hit` 指向预期控件
+- [ ] 源码里没有注释或 docstring（工具指令类注释除外，见 `console/README.md`）

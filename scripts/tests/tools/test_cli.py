@@ -28,7 +28,10 @@ from control import (
 from scenario import play_scenario
 import paths
 from control.evidence import INDEX_FIELDS
-from scripts.tests.session_fixtures import SESSION_NAME, make_summary_session as make_session
+from scripts.tests.session_fixtures import (
+    SESSION_NAME,
+    make_summary_session as make_session,
+)
 
 CONSOLE_ROOT = paths.CONSOLE_ROOT
 CLI_PATH = paths.entrypoint_path("cli.py")
@@ -72,6 +75,15 @@ class CliUnitTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return fake, factory
 
+    def _assert_runtime_options(
+        self, factory: mock.MagicMock, **expected: object
+    ) -> None:
+        factory.assert_called_once()
+        actual = factory.call_args.kwargs
+        for key, value in expected.items():
+            with self.subTest(option=key):
+                self.assertEqual(actual.get(key), value)
+
     def _scenario(self, **extra) -> Path:
         document = {
             "schema": "lvgl-verify-loop-scenario-v1",
@@ -92,8 +104,8 @@ class CliUnitTest(unittest.TestCase):
         fake, factory = self._patch_runtime()
         code, out, err = run_cli([])
 
-        factory.assert_called_once_with(
-            lvgl=None, build=True, record=True, record_changed_only=True
+        self._assert_runtime_options(
+            factory, lvgl=None, build=True, record=True, record_changed_only=True
         )
         self.assertEqual(code, 0)
         self.assertEqual(fake.start_calls, 1)
@@ -107,11 +119,12 @@ class CliUnitTest(unittest.TestCase):
         path = self._scenario(lvgl="9.4")
         code, _, _ = run_cli(["--scenario", str(path)])
 
-        factory.assert_called_once_with(
+        self._assert_runtime_options(
+            factory,
             lvgl="9.4",
+            scenario=path,
             build=True,
             record=True,
-            scenario=path,
             record_changed_only=True,
         )
         self.assertEqual(code, 0)
@@ -122,11 +135,12 @@ class CliUnitTest(unittest.TestCase):
         path = self._scenario(lvgl="9.4")
         code, _, _ = run_cli(["--lvgl", "9.6", "--scenario", str(path)])
 
-        factory.assert_called_once_with(
+        self._assert_runtime_options(
+            factory,
             lvgl="9.6",
+            scenario=path,
             build=True,
             record=True,
-            scenario=path,
             record_changed_only=True,
         )
         self.assertEqual(code, 0)
@@ -142,7 +156,8 @@ class CliUnitTest(unittest.TestCase):
                 ) as factory:
                     code, _, _ = run_cli([flag])
                 self.assertEqual(code, 0)
-                factory.assert_called_once_with(
+                self._assert_runtime_options(
+                    factory,
                     lvgl=None,
                     build=True,
                     record=True,
@@ -165,24 +180,13 @@ class CliUnitTest(unittest.TestCase):
                 ) as factory:
                     code, _, _ = run_cli(argv)
                 self.assertEqual(code, 0)
-                factory.assert_called_once_with(
+                self._assert_runtime_options(
+                    factory,
                     lvgl=None,
                     build=True,
                     record=expected,
                     record_changed_only=True,
                 )
-
-    def test_recording_always_keeps_only_changed_frames(self) -> None:
-        fake = FakeRuntime()
-        with mock.patch.object(cli, "Runtime", return_value=fake) as factory:
-            code, _, _ = run_cli([])
-        self.assertEqual(code, 0)
-        factory.assert_called_once_with(
-            lvgl=None,
-            build=True,
-            record=True,
-            record_changed_only=True,
-        )
 
     def test_no_build_maps_to_build_false_and_default_stays_true(self) -> None:
         cases = [([], True), (["--build"], True), (["--no-build"], False)]
@@ -194,7 +198,8 @@ class CliUnitTest(unittest.TestCase):
                 ) as factory:
                     code, _, _ = run_cli(argv)
                 self.assertEqual(code, 0)
-                factory.assert_called_once_with(
+                self._assert_runtime_options(
+                    factory,
                     lvgl=None,
                     build=expected,
                     record=True,
@@ -239,7 +244,9 @@ class CliUnitTest(unittest.TestCase):
         payload = one_json(out)
 
         self.assertEqual(payload["session_id"], SESSION_NAME)
-        self.assertEqual(payload["schema"], "lvgl-verify-loop-session-index-v1")
+        self.assertEqual(
+            payload["schema"], "lvgl-verify-loop-session-index-v1"
+        )
         self.assertIsNone(payload["error"])
         self.assertEqual(set(payload), set(INDEX_FIELDS))
 
@@ -286,7 +293,8 @@ class CliUnitTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertEqual(err, "")
-        factory.assert_called_once_with(
+        self._assert_runtime_options(
+            factory,
             lvgl=None,
             build=True,
             record=True,
@@ -297,17 +305,17 @@ class CliUnitTest(unittest.TestCase):
 
     def test_scenario_app_is_used_when_the_flag_is_omitted(self) -> None:
         _, factory = self._patch_runtime(app="xiaohongshu")
-        code, _, _ = run_cli(
-            ["--scenario", str(self._scenario(app="xiaohongshu"))]
-        )
+        path = self._scenario(app="xiaohongshu")
+        code, _, _ = run_cli(["--scenario", str(path)])
 
         self.assertEqual(code, 0)
-        factory.assert_called_once_with(
+        self._assert_runtime_options(
+            factory,
             lvgl=None,
             build=True,
             record=True,
             app="xiaohongshu",
-            scenario=self._scenario(app="xiaohongshu"),
+            scenario=path,
             record_changed_only=True,
         )
 
@@ -549,6 +557,7 @@ class CliRealEngineIntegrationTest(unittest.TestCase):
         library_root = self.root / "library"
         rt = Runtime(
             lvgl="9.6",
+            app="test_ui",
             build=True,
             record_changed_only=True,
             sessions_root=library_root,
@@ -593,7 +602,8 @@ class CliRealEngineIntegrationTest(unittest.TestCase):
         sessions_root = self.root / "idle"
         with (
             mock.patch.dict(
-                os.environ, {"LVGL_VERIFY_LOOP_SESSIONS_ROOT": str(sessions_root)}
+                os.environ,
+                {"LVGL_VERIFY_LOOP_SESSIONS_ROOT": str(sessions_root)},
             ),
             mock.patch.object(
                 cli, "_wait_for_interrupt", side_effect=KeyboardInterrupt

@@ -1,17 +1,3 @@
-"""BuildPlan: preflight, configure, build and engine path resolution.
-
-One plan is one LVGL version's source build. It resolves the LVGL source tree,
-build directory and user app directories, decides whether the CMake cache still
-matches, and runs configure/build into ``build.log`` text with typed
-:class:`~control.errors.BuildError` /
-:class:`~control.errors.LinkError` failures.
-
-:class:`~control.runtime.Runtime` uses :meth:`BuildPlan.execute` for the
-whole flow; the phase methods remain available for callers that need their own
-failure mapping. Both share command construction, the cache check and engine
-path resolution.
-"""
-
 from __future__ import annotations
 
 import os
@@ -101,7 +87,11 @@ class BuildPlan:
         self.build_dir = (
             Path(build_dir)
             if build_dir is not None
-            else paths.build_dir_for(version, self.user_app_dir)
+            else paths.build_dir_for(
+                version,
+                self.user_app_dir,
+                build_root=paths.build_root_from_env(),
+            )
         )
         self.engine_dir = (
             Path(engine_dir) if engine_dir is not None else paths.ENGINE_DIR
@@ -124,8 +114,6 @@ class BuildPlan:
         self._compiler = None if compiler is None else str(compiler)
         self._compiler_version = compiler_version
         self._prebuilt: PrebuiltBuild | None = None
-        # An explicit build command is an embedding/test toolchain and always
-        # uses the source-plan execution path.
         self.mode = self._select_mode(build_mode)
         if self._build_explicit:
             self.mode = "source"
@@ -266,11 +254,10 @@ class BuildPlan:
         parts: list[str] = ["# build mode: source"]
         with build_lock(self.build_dir):
             try:
+                self._write_app_registry()
                 ensure_engine_stopped(self.build_dir / paths.engine_filename())
                 marker = self.build_dir / PREBUILT_MARKER
                 if marker.is_file():
-                    # A prebuilt engine is newer than the CMake objects; remove
-                    # it so Ninja actually relinks the source build.
                     marker.unlink()
                     engine = self.built_engine_path
                     if engine.is_file():
@@ -321,6 +308,9 @@ class BuildPlan:
         return self._prebuilt
 
     def _run_prebuilt(self) -> str:
+        self._write_app_registry()
+        if self._prebuilt is not None:
+            self._prebuilt.refresh_dependencies()
         plan = self._resolve_prebuilt()
         plan.preflight()
         parts: list[str] = [plan.log_header()]
@@ -343,6 +333,17 @@ class BuildPlan:
             plan.prune_objects()
             plan.write_marker()
         return "\n".join(parts)
+
+    def _write_app_registry(self) -> None:
+        from appmgr import discovery
+
+        try:
+            discovery.write_registry(self.user_app_dir)
+        except discovery.DiscoveryError as exc:
+            raise BuildError(
+                f"app discovery failed: {exc}",
+                command=list(self.configure_command),
+            ) from exc
 
     def _run_command(self, command: Sequence[str], phase: str) -> str:
         runner = self._runner if self._runner is not None else run_capture

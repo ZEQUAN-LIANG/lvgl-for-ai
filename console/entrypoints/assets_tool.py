@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Generate LVGL font/image C arrays.
-
-    python -I console/entrypoints/assets_tool.py font --app coffee --font C:\\Windows\\Fonts\\Deng.ttf --size 16
-    python -I console/entrypoints/assets_tool.py image --app coffee --input logo.png --cf ARGB8888
-    python -I console/entrypoints/assets_tool.py doctor --json
-
-The converter is a file tool: it does not start the engine, a display or a
-session.  The generated headers are plain LVGL C and do not need this tool at
-build or run time.
-"""
 
 from __future__ import annotations
 
@@ -77,7 +67,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--manifest",
-        help="asset manifest path (default: <app>/assets.json when --app is given)",
+        help="asset manifest path (default: user/.cache/assets/<app>.json when --app is given)",
     )
 
 
@@ -210,6 +200,11 @@ def _resolve_output(
     return (app_dir / f"{name}.h").resolve()
 
 
+def manifest_path(repo_root: Path, app: str) -> Path:
+
+    return repo_root / "user" / ".cache" / "assets" / f"{app}.json"
+
+
 def _resolve_manifest(
     args: argparse.Namespace,
     repo_root: Path,
@@ -222,7 +217,7 @@ def _resolve_manifest(
             manifest = repo_root / manifest
         return manifest.resolve()
     if app_dir is not None and not dry_run:
-        return app_dir / "assets.json"
+        return manifest_path(repo_root, app_dir.name)
     return None
 
 

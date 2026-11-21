@@ -1,11 +1,3 @@
-"""Create a user app variant through :mod:`apps`.
-
-    python -I scripts/new_app.py hello
-    python -I scripts/new_app.py hello --dry-run --json
-
-The script never builds. C changes require a source build.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -14,7 +6,6 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-# ``python -I`` does not add the script directory to sys.path.
 CONSOLE_ROOT = Path(__file__).resolve().parent.parent / "console"
 if str(CONSOLE_ROOT) not in sys.path:
     sys.path.insert(0, str(CONSOLE_ROOT))
@@ -27,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="new_app.py",
         description=(
-            "Create a user app variant, scenario, and apps[] registration."
+            "Create a user app directory, app.json metadata, and scenario."
         ),
     )
     parser.add_argument("name", help="app name: ^[a-z][a-z0-9_]{0,31}$")
@@ -45,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="overwrite generated files and keep registration idempotent",
+        help="overwrite generated files in the app directory",
     )
     parser.add_argument(
         "--json",

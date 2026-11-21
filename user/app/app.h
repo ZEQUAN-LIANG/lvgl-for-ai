@@ -6,11 +6,6 @@
 #include "lvgl.h"
 #include "lvgl_compat.h"
 
-/* Version differences stay inside apps. Names exist from LVGL 9.2; 9.1
- * and 8.x have neither the API nor LV_USE_OBJ_NAME, so the tool reports
- * hit_class only. Branches on LVGL_VERSION_MAJOR / LVGL_VERSION_MINOR keep
- * this file compiling against every target version without a tool-side
- * registry. */
 static inline void app_obj_set_name(lv_obj_t * obj, const char * name)
 {
 #if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 2
@@ -36,7 +31,6 @@ static inline const char * app_get_name(const lv_obj_t * obj)
 #endif
 }
 
-/* 9.6 introduced dedicated flag setters; 9.4/9.5 and 8.x keep add/clear. */
 static inline void app_obj_set_scrollable(lv_obj_t * obj, bool en)
 {
 #if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
@@ -100,9 +94,16 @@ static inline void app_obj_set_hidden(lv_obj_t * obj, bool en)
 #endif
 }
 
+static inline bool app_obj_is_hidden(const lv_obj_t * obj)
+{
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
+    return lv_obj_is_hidden(obj);
+#else
+    return lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+#endif
+}
+
 void app_panel_create(void);
 lv_obj_t * app_panel_get(void);
-
-void demo_harness_create(bool visible);
 
 #endif

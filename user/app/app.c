@@ -1,86 +1,22 @@
-
 #include "lvgl.h"
 
 #include "app.h"
-#include "asset_probe/asset_probe.h"
-
-#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
-#include "coffee/coffee_ui.h"
-#include "xiaohongshu/xhs_page.h"
-#include "spectrum/spectrum.h"
-#include "textarea_evidence/textarea_evidence.h"
-#include "sift_watch/sift_watch.h"
-#include "zombie_cannon/zombie_cannon.h"
-#include "intro/intro.h"
-#include "demo_feedback/demo_feedback.h"
-#include "c6_demo/c6_demo.h"
-#include "perf_monitor/perf_monitor.h"
-#endif
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
-typedef void (*app_create_fn)(void);
-
-typedef struct {
-    const char * name;
-    app_create_fn create;
-} app_entry_t;
-
-static const app_entry_t apps[] = {
-    {"coffee", coffee_create},
-    {"xiaohongshu", xhs_page_create},
-    {"spectrum", spectrum_create},
-    {"textarea_evidence", textarea_evidence_create},
-    {"sift_watch", sift_watch_create},
-    {"zombie_cannon", zombie_cannon_create},
-    {"intro", intro_create},
-    {"demo_feedback", demo_feedback_create},
-    {"c6_demo", c6_demo_create},
-    {"perf_monitor", perf_monitor_create},
-    {"asset_probe", asset_probe_create},
-};
-
-#define APP_COUNT (sizeof(apps) / sizeof(apps[0]))
-
-static const char * app_canonical(const char * name)
-{
-    return strcmp(name, "xhs") == 0 ? "xiaohongshu" : name;
-}
-
-static const app_entry_t * app_find(const char * name)
-{
-    size_t index;
-    for(index = 0; index < APP_COUNT; index++) {
-        if(strcmp(name, apps[index].name) == 0) {
-            return &apps[index];
-        }
-    }
-    return NULL;
-}
-
-static void app_print_apps(void)
-{
-    size_t index;
-    printf("[app] apps=");
-    for(index = 0; index < APP_COUNT; index++) {
-        printf("%s%s", index == 0 ? "" : ",", apps[index].name);
-    }
-    printf("\n");
-}
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 4
+#include "app_registry_lookup.h"
 #endif
 
 void app_create(void)
 {
     printf("[app] app_create\n");
 
-#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 6
+#if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 4
     const char * requested = getenv("LVGL_VERIFY_LOOP_DEMO");
-    const char * name = (requested == NULL || requested[0] == '\0')
-                            ? apps[0].name
-                            : app_canonical(requested);
+    const char * name =
+        (requested == NULL || requested[0] == '\0') ? apps[0].name : requested;
     const app_entry_t * app = app_find(name);
 
     app_print_apps();
@@ -90,21 +26,9 @@ void app_create(void)
         exit(1);
     }
 
-    demo_harness_create(false);
     printf("[app] app=%s\n", app->name);
     app->create();
 #else
-    const char * requested = getenv("LVGL_VERIFY_LOOP_DEMO");
-    if(requested != NULL && strcmp(requested, "asset_probe") == 0) {
-        demo_harness_create(false);
-        printf("[app] app=asset_probe (LVGL < 9.6)\n");
-        asset_probe_create();
-    }
-    else {
-        printf("[app] app=harness (LVGL < 9.6)\n");
-        demo_harness_create(true);
-    }
+    printf("[app] app=none (LVGL < 9.4)\n");
 #endif
-
-    printf("[demo_asset] font=demo_asset_font_8 image=demo_asset_logo\n");
 }

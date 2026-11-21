@@ -1,16 +1,3 @@
-"""Canonical locations for the tool, apps, scenarios and session evidence.
-
-The development checkout and the release package share one layout: the Python
-control layer lives under ``<repo>/tool``, the C engine under
-``<repo>/engine``, the maintenance scripts under ``<repo>/tools``, user app
-sources under ``<repo>/apps`` and scenario JSON under ``<repo>/scenarios``.
-Resolve from ``__file__`` so imports work from any working directory.
-
-Build output lives under :data:`REPO_ROOT`, not inside the tool directory:
-``build/`` belongs to :data:`REPO_ROOT`. Third-party license texts live in
-``licenses/``.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,7 +25,7 @@ TRASH_ROOT = REPO_ROOT / "user" / ".trash"
 DEFAULT_SESSIONS_ROOT = REPO_ROOT / "user" / "sessions"
 
 DEFAULT_LVGL_VERSION = "9.6"
-TOOL_VERSION = "0.2.2"
+TOOL_VERSION = "0.2.3"
 
 
 def metadata_dir() -> Path:
@@ -112,26 +99,39 @@ def sessions_root_from_env() -> Path:
     return DEFAULT_SESSIONS_ROOT
 
 
+def build_root_from_env() -> Path:
+    override = os.environ.get("LVGL_VERIFY_LOOP_BUILD_ROOT")
+    if override:
+        return Path(override).expanduser().resolve()
+    return BUILD_ROOT
+
+
 def entrypoint_path(name: str) -> Path:
-    """Return one of the package-facing entry scripts."""
     return CONSOLE_ROOT / "entrypoints" / name
 
 
 def entrypoint_command(name: str) -> str:
-    """Return the ``python -I`` command for an entry script."""
     relative = entrypoint_path(name).relative_to(REPO_ROOT).as_posix()
     return f"python -I {relative}"
 
 
 def build_dir_for(
-    version: str, user_app_dir: str | Path | None = None
+    version: str,
+    user_app_dir: str | Path | None = None,
+    *,
+    build_root: str | Path | None = None,
 ) -> Path:
     token = version_token(version)
+    root = (
+        BUILD_ROOT
+        if build_root is None
+        else Path(build_root).expanduser().resolve()
+    )
     if user_app_dir is None:
-        return BUILD_ROOT / f"lvgl_{token}"
+        return root / f"lvgl_{token}"
     app_dir = Path(user_app_dir).expanduser().resolve()
     if app_dir == APPS_DIR.resolve():
-        return BUILD_ROOT / f"lvgl_{token}"
+        return root / f"lvgl_{token}"
     digest = hashlib.sha256(str(app_dir).encode("utf-8")).hexdigest()[:8]
     try:
         relative = app_dir.relative_to(APPS_DIR.resolve())
@@ -141,7 +141,7 @@ def build_dir_for(
     label = (
         re.sub(r"[^0-9A-Za-z]+", "_", label_source).strip("_")[:24] or "app"
     )
-    return BUILD_ROOT / f"lvgl_{token}_export_{label}_{digest}"
+    return root / f"lvgl_{token}_export_{label}_{digest}"
 
 
 def version_token(version: str) -> str:

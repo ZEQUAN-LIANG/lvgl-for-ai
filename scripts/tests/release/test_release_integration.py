@@ -148,10 +148,18 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
             self.assertTrue(
                 (published / "bin" / "LVGL-AI-Viewer.exe").is_file()
             )
-            self.assertTrue((published / "scripts" / "meta" / "versions.json").is_file())
-            self.assertTrue((published / "scripts" / "meta" / "VERSION.json").is_file())
-            self.assertTrue((published / "docs" / "licenses" / "LICENSE").is_file())
-            self.assertTrue((published / "console" / "entrypoints" / "cli.py").is_file())
+            self.assertTrue(
+                (published / "scripts" / "meta" / "versions.json").is_file()
+            )
+            self.assertTrue(
+                (published / "scripts" / "meta" / "VERSION.json").is_file()
+            )
+            self.assertTrue(
+                (published / "docs" / "licenses" / "LICENSE").is_file()
+            )
+            self.assertTrue(
+                (published / "console" / "entrypoints" / "cli.py").is_file()
+            )
             self.assertTrue(
                 (
                     published / "build" / "lvgl_9_6" / "lvgl_engine.exe"
@@ -188,12 +196,8 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
 
             with zipfile.ZipFile(zip_path) as archive:
                 names = archive.namelist()
-                tools_readme = archive.read(
-                    "lvgl-verify-loop/scripts/README.md"
-                ).decode("utf-8")
-            self.assertIn("new_app.py", tools_readme)
-            self.assertNotIn("release_all.py", tools_readme)
-            self.assertNotIn("sync_github.py", tools_readme)
+            self.assertNotIn("lvgl-verify-loop/scripts/README.md", names)
+            self.assertNotIn("lvgl-verify-loop/user/app/README.md", names)
             for forbidden in (
                 "engine/lvgl/",
                 "engine/third_party/",
@@ -213,7 +217,6 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
                 "scripts/release.py",
                 "scripts/release_all.py",
                 "scripts/release_app.c",
-                "scripts/release_tools_README.md",
                 "scripts/sync_github.py",
                 "scripts/contract_snapshot.py",
                 "scripts/contract_snapshot.json",
@@ -249,6 +252,7 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
                 "lvgl-verify-loop/build/lvgl_9_6/lvgl_engine.exe",
                 "lvgl-verify-loop/build/lvgl_9_6/libfreetype.dll",
                 "lvgl-verify-loop/user/app/intro/intro.c",
+                "lvgl-verify-loop/user/app/app_registry.inc",
                 "lvgl-verify-loop/user/scenarios/intro.json",
             )
             for name in required:
@@ -304,7 +308,9 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
             ):
                 self.assertIn(heading, skill)
             version = json.loads(
-                (pkg / "scripts" / "meta" / "VERSION.json").read_text(encoding="utf-8")
+                (pkg / "scripts" / "meta" / "VERSION.json").read_text(
+                    encoding="utf-8"
+                )
             )
             self.assertEqual(version["schema"], "lvgl-verify-loop-version-v1")
             self.assertEqual(version["lvgl"]["host_sdk"], ["9.6"])
@@ -321,7 +327,9 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
             work = root / "elsewhere"
             work.mkdir()
             env = os.environ.copy()
-            env["LVGL_VERIFY_LOOP_SESSIONS_ROOT"] = str(root / "user" / "sessions")
+            env["LVGL_VERIFY_LOOP_SESSIONS_ROOT"] = str(
+                root / "user" / "sessions"
+            )
             env.pop("LVGL_VERIFY_LOOP_LVGL_SRC", None)
             env.pop("LVGL_VERIFY_LOOP_DEMO", None)
             wrapper = [
