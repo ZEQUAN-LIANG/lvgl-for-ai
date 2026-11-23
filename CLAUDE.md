@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 1. `CONTEXT.md` — 领域术语表。中文回复；技术术语与代码标识符保持原形；必须使用术语表术语，不得使用 `_Avoid_` 列出的同义词（例如「场景热更新」而非「热重载」、「垂直切片」而非「MVP」、不要单说「模拟器」）。
 2. `docs/skill/SKILL.md`、`chip-adapt/docs/sifli.html` — skill 入口契约与 SiFli 导出边界；做 SiFli 相关改动前先读 `chip-adapt/sifli/README.md`。
-3. 写或改用户应用时读 `user/app/GUIDE.md`，按版本查 `docs/skill/api-nav/<version>.md`；环境准备与首次运行见 `README.md`。
+3. 写或改用户应用时读 `user/app/GUIDE.md`，按版本查 `docs/skill/api-nav/<version>.md`；应用分类（示例 / 工具自测 / 发布）见 `user/app/README.md`；环境准备与首次运行见 `README.md`。
 
 ## 常用命令
 
@@ -99,21 +99,29 @@ python -I scripts/check_api_nav.py
 python -I scripts/fetch_lvgl.py --version 9.6 --repo-root .
 python -I scripts/fetch_png.py --repo-root .
 
-# SiFli 导出、构建与测试（入口见 chip-adapt/sifli/README.md）
+# SiFli 导出、构建、烧录与测试（入口见 chip-adapt/sifli/README.md）
 python -I chip-adapt/sifli/export.py sift_watch --dry-run --force
 python -I chip-adapt/sifli/host/cli.py build --app sift_watch --actor ai --json
+python -I chip-adapt/sifli/host/cli.py flash --app sift_watch --actor ai --json
 python -I chip-adapt/sifli/run_tests.py
 python -I chip-adapt/sifli/host/tests/run_tests.py
+
+# ESP32-C6（Waveshare LCD-1.47）Arduino 构建 / 烧录 / 上位机（只在开发树，不进发布包）
+python -I chip-adapt/esp32/arduino/build.py build
+python -I chip-adapt/esp32/arduino/build.py flash --port COMx
+python -I chip-adapt/esp32/host/host.py serve --port COMx --baud 115200 --open
+python -I chip-adapt/esp32/host/perf/perf_gui.py
 ```
 
 - `--no-build` 复用 `build/lvgl_<token>/lvgl_engine.exe`，缺失时报 `EngineNotFound`；默认 `--build` 会重新配置/编译 `apps`。
 - 录制只保存画面变化的帧：只在画面变化时写 PNG 与 timeline frame / diff 行；`frame_no` 保持连续。CLI 与网页录制都没有逐帧开关；无变化帧不进入磁盘、时间轴和 AI 摘要。
 - `session_report.py` 与 CLI `--json` 共用 `session_index`；只给证据，不做判定。视觉输出必须显式给 `--out`，且不能写入会话证据目录。
 - `release_all.py` 只产出两个 zip；`release.py` 才产出解包目录、`.sha256` 与 release manifest。两者在 engine 源码、`user/app`、宿主 SDK manifest 与 GCC 版本摘要未变时复用 `dist/release/lvgl_<token>/`；`--force-build` 强制重建。
+- 版本号真源是 `console/paths.py` 的 `TOOL_VERSION`；改版本要同步 `scripts/meta/versions.json`、两份 README 与 `CLAUDE.md` 里的 `upload_release.py --version` 示例，完整顺序见 `docs/RELEASE.md`。
 - `upload_release.py` 只读 `GITHUB_TOKEN` / `GITEE_TOKEN`；`--replace` 删除同名旧资产，`--notes-file` 不传时保留线上 Release 正文。
 - 环境变量：`LVGL_VERIFY_LOOP_LVGL_VERSION`（默认 9.6）、`LVGL_VERIFY_LOOP_LVGL_SRC`、`LVGL_VERIFY_LOOP_ZLIB_SRC`、`LVGL_VERIFY_LOOP_LIBPNG_SRC`、`LVGL_VERIFY_LOOP_SESSIONS_ROOT`、`LVGL_VERIFY_LOOP_BUILD_ROOT`、`LVGL_VERIFY_LOOP_MAX_FRAMES`、`LVGL_VERIFY_LOOP_MAX_LOG_BYTES`、`LVGL_VERIFY_LOOP_ENCODE_BUDGET_BYTES`、`LVGL_VERIFY_LOOP_DEMO`、`LVGL_VERIFY_LOOP_APPS_DIR`、`LVGL_VERIFY_LOOP_GCC`。
 - 构建依赖：预编译模式只需 GCC 与 `dist/lvgl/<version>`；源码模式还需要 CMake 3.20+、Ninja，首次构建需要拉取 `engine/third_party/` 的 zlib/libpng 源码。
-- 测试分三层，分类表在 `scripts/tests/run_tests.py`（`ENGINE_CLASSES` / `INTEGRATION_CLASSES`，按**类**而非模块，因为同一文件里混有快慢测试）。默认 `fast` 层约 65 s；`engine` 层跑真 engine 与真构建；`integration` 层跑发布包与预编译端到端。新增慢测试必须登记进分类表，否则会拖慢默认层。`verify.py` 与发布前回归用 `--tier all`。显式给出测试名时不做层过滤。
+- 测试分三层，分类表在 `scripts/tests/run_tests.py`（`ENGINE_CLASSES` / `INTEGRATION_CLASSES`，按**类**而非模块，因为同一文件里混有快慢测试）。默认 `fast` 层约 65 s；`engine` 层跑真 engine 与真构建；`integration` 层跑发布包与预编译端到端。新增慢测试必须登记进分类表，否则会拖慢默认层。`verify.py` 与发布前回归用 `--tier all`。`LVGL_VERIFY_LOOP_TEST_TIER` 可改默认层。显式给出测试名时不做层过滤。
 
 ## 架构
 
@@ -121,7 +129,7 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 
 **Python 控制层**（`console/`）：
 
-- `control/runtime.py`：`Runtime(app=...)` 选择用户应用变体；`pointer` / `key` / `encoder` / `tick` / `wait` / `input` / `snapshot` / `mark`；`wait(ms)`、`wait(frames=n)`、`wait_stable(...)`。`build_mode` 默认为 `auto`。
+- `control/runtime.py`：`Runtime(app=...)` 选择用户应用变体；变体名经 `LVGL_VERIFY_LOOP_DEMO` 传给 engine，CLI `--app` 与场景顶层 `"app"` 字段等价，都不给时 engine 取 `app_registry.inc` 第一项（开发树当前 `coffee`，发布包只有 `intro`），根级 `user/app/app.json` 的 `default` 只用于管理台保护；`pointer` / `key` / `encoder` / `tick` / `wait` / `input` / `snapshot` / `mark`；`wait(ms)`、`wait(frames=n)`、`wait_stable(...)`。`build_mode` 默认为 `auto`。
 - `control/prebuilt.py`：宿主 SDK manifest 校验、编译器解析与 gcc 编译/链接命令构造；`control/build_plan.py` 按 `auto` / `source` / `prebuilt` 选择构建路径，预编译对象缓存与源码构建共用 `build/lvgl_<version>/`，切换模式时删除旧 engine。
 - `control/recording.py`：`Recording` 只读视图，`open()` 不启动 engine；`annotations` 是唯一可写入口。
 - `control/evidence.py`：`session_index` 是 CLI `--json` 与 `session_report.py` 共用的唯一索引入口。
@@ -141,13 +149,14 @@ python -I chip-adapt/sifli/host/tests/run_tests.py
 
 - `console/`：Python 控制层。`control/`、`web/`、`appmgr/`、`assets/` 四个域包，`entrypoints/` 放 `cli.py`、`serve.py`、`serve.pyw`、`assets_tool.py`、`session_report.py`、`feedback.py`；`paths.py`、`scenario.py`、`versions.py`、`digest.py`、`png_codec.py` 是共享模块。`console/README.md` 是工具用法。
 - `engine/`：C engine 源码。`core/`（main、protocol、session、timeline、window）、`render/`（capture、frame_*、json、png_writer）、`adapter/`（adapter_*、`lv_conf.h`），以及 vendored FreeType 头/库。
-- `scripts/`：维护与版本脚本。`scripts/launchers/` 是 Windows 双击启动器、图标生成器与构建脚本。`scripts/release_tools_README.md` 是发布包内 `scripts/README.md` 的替代版本。`scripts/upload_release.py` 只给维护者用，不进发布包。
-- `user/app/`：用户只写 `user/app/**/*.c` 与 `user/scenarios/`；应用资源头放在各自的 `user/app/<name>/`，没有公共资源目录。应用目录默认不需要任何 JSON——目录名即应用名，入口按 `void <name>_create(void)` 推导；只有入口名偏离约定时才在该目录写 `app.json`。跨应用约束（当前只有 `default`）在根级 `user/app/app.json`。写应用先看 `user/app/GUIDE.md`。`.trash/` 是管理台回收站，不参与构建。
+- `scripts/`：维护与版本脚本。`scripts/launchers/` 是 Windows 双击启动器、图标生成器与构建脚本。`scripts/release_tools_README.md` 是发布包内 `scripts/README.md` 的替代版本。`scripts/upload_release.py` 只给维护者用，不进发布包。`scripts/gitee_pr.py` 是 Gitee PR 维护脚本（`GITEE_TOKEN`，用法见 `scripts/gitee_pr_README.md`），同样不进发布包。
+- `user/app/`：用户只写 `user/app/**/*.c` 与 `user/scenarios/`；应用资源头放在各自的 `user/app/<name>/`，没有公共资源目录。应用目录默认不需要任何 JSON——目录名即应用名，入口按 `void <name>_create(void)` 推导；只有入口名偏离约定时才在该目录写 `app.json`。跨应用约束（当前只有 `default`）在根级 `user/app/app.json`。写应用先看 `user/app/GUIDE.md`。`test_ui` / `textarea_evidence` 是集成测试靶子，不要随意改；应用分类见 `user/app/README.md`。`.trash/` 是管理台回收站，不参与构建。
 - `user/scenarios/`：场景 JSON；工具层不写死应用名，应用列表来自 `user/app/` 的目录发现和 `user/scenarios/*.json` 的 `app` 字段。
 - `docs/`：`skill/SKILL.md` 与 `skill/api-nav/`（每版本 API 导航）、`licenses/`（第三方许可）、`assets/docs.css`；`RELEASE.md` 是维护者发布 runbook；SiFli 能力索引在 `chip-adapt/docs/sifli.html`。
 - `chip-adapt/sifli/`：SiFli 导出适配层。`chip-adapt/README.md` 是区域路由，`chip-adapt/sifli/README.md` 是适配层入口；`chip-adapt/vendor/` 是外部下载物（只读，清单见其 README）；`chip-adapt/exports/` 是导出生成物。`chip-adapt/sifli/export.py` 把 `user/app` 按 LVGL 9.4 基线导出到 `chip-adapt/exports/<app>/`；共享源码仍以 `user/app` 为唯一真源。
 - `chip-adapt/sifli/host/`：黄山派串口 + 烧录上位机，用法见其 README；双击入口是 `chip-adapt/sifli/launcher/SiFli-Host.exe`。
-- `chip-adapt/esp32/host/`：ESP32-C6 串口/Wi-Fi/蓝牙上位机与烧录入口，用法见其 README；PERF TAPE 面板在 `host/perf/perf_gui.py`，双击入口是 `chip-adapt/esp32/launcher/PerfTape.exe`（等价于 `python -I chip-adapt/esp32/host/launch.py`）。
+- `chip-adapt/esp32/host/`：ESP32-C6 串口/Wi-Fi/蓝牙上位机与烧录入口，用法见其 README；PERF TAPE 面板在 `host/perf/perf_gui.py`，双击入口是 `chip-adapt/esp32/launcher/PerfTape.exe`（等价于 `python -I chip-adapt/esp32/host/launch.py`）。ESP32 相关代码只在开发树，发布 zip 不含导出器、host 与固件。
+- `chip-adapt/host/`：ESP32 与 SiFli 共用的 host 基础层（`jobs` / SSE、HTTP、时间戳）与独立烧录页 `/flash/`；板级后端仍留在各自 host，见其 README。
 - `engine/lvgl/<version>/`：LVGL 源码，不进 Git；用 `fetch_lvgl.py` 下载。要改 LVGL 时把 unified diff 放进 `engine/lvgl/patches/<version>/`，由 `fetch_lvgl.py` 应用；不要直接修改已安装的源码树。
 - `dist/lvgl/<version>/`：预编译宿主 SDK（静态库、公共头、`lv_conf.h`、`lvgl-verify-loop-host-sdk-v1` manifest），由 `scripts/export_sdk.py` 生成；不进 Git。
 - `scripts/meta/`：包元数据；`versions.json` 是版本索引（`lvgl-verify-loop-versions-v2`），发布包还含 `VERSION.json`。
