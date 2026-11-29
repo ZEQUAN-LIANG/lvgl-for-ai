@@ -1,0 +1,2193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>LVGL 检视台 · 普通标注 / 事件标注原型</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #1b1b1b;
+  --panel: #232323;
+  --panel-2: #282828;
+  --panel-3: #303030;
+  --line: #383838;
+  --line-strong: #4a4a4a;
+  --text: #e4e4e4;
+  --muted: #a0a0a0;
+  --dim: #737373;
+  --accent: #4d9de0;
+  --accent-wash: rgba(77, 157, 224, .12);
+  --record: #e5484d;
+  --test: #3fb950;
+  --amber: #e8a33d;
+  --red: #e5484d;
+  --blue: #4d9de0;
+  --radius: 4px;
+  --font-ui: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Microsoft YaHei UI", monospace;
+}
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--line-strong) transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent); color: #fff; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #1b1b1b; }
+::-webkit-scrollbar-thumb { background: #464646; border: 2px solid #1b1b1b; border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: #5a5a5a; }
+a { color: var(--accent); text-decoration: none; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+[hidden] { display: none !important; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); }
+.muted { color: var(--muted); }
+.grow { flex: 1; }
+
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 52px;
+  padding: 0 14px;
+  background: #202020;
+  border-bottom: 1px solid #000;
+  box-shadow: 0 1px 0 var(--line);
+}
+.brand { display: flex; align-items: center; gap: .55rem; flex: none; }
+.brand-mark { position: relative; width: 22px; height: 22px; border-radius: 4px; background: var(--accent); }
+.brand-mark::after { content: ""; position: absolute; inset: 5px; border: 2px solid #fff; border-radius: 2px; opacity: .9; }
+.brand-name { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.proto-chip {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid #35506a;
+  border-radius: 999px;
+  background: rgba(77, 157, 224, .12);
+  color: #9ccbf2;
+  font-size: 10px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.session-picker { display: flex; align-items: center; gap: .45rem; flex: 1; min-width: 0; max-width: 32rem; }
+.session-picker label, .app-picker label { font-size: 12px; color: var(--muted); flex: none; }
+.session-picker select, .app-picker select {
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  padding: 0 2rem 0 .6rem;
+  appearance: none;
+  -webkit-appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 14px) 13px / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 9px) 13px / 5px 5px no-repeat,
+    var(--panel-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.session-picker select:hover, .app-picker select:hover { border-color: #5c5c5c; }
+.app-picker { display: flex; align-items: center; gap: .45rem; flex: none; }
+.app-picker select { width: auto; min-width: 9rem; }
+.record-controls { display: flex; align-items: center; gap: .6rem; margin-left: auto; flex: none; }
+.record-state { display: flex; align-items: center; gap: .4rem; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.record-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--dim); }
+.mode-note { font-size: 11px; color: var(--dim); white-space: nowrap; }
+.record-btn, .test-btn, .manage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  height: 30px;
+  padding: 0 .8rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.record-btn { border-color: #5a3a3b; }
+.record-btn .record-dot { background: var(--record); }
+.test-btn { border-color: #2f5a3a; }
+.test-btn .record-dot { background: var(--test); }
+.manage-btn:hover, .record-btn:hover, .test-btn:hover { background: var(--panel-3); }
+
+.shell { max-width: 1500px; margin: 0 auto; padding: 14px 16px 24px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.panel-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; min-width: 0; }
+.eyebrow { width: 100%; font-size: 11px; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; }
+.panel-title h2 { font-size: 16px; letter-spacing: .02em; }
+.session-tag { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.readout { display: flex; gap: 1.3rem; }
+.readout-item { display: flex; flex-direction: column; gap: .1rem; min-width: 3.6rem; }
+.readout-label { font-size: 11px; color: var(--dim); }
+.readout-value { font-family: var(--font-mono); font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--text); }
+
+.mode-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.mode-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  height: 30px;
+  padding: 0 .72rem;
+  border: 0;
+  border-right: 1px solid var(--line-strong);
+  background: #232323;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mode-seg button:last-child { border-right: 0; }
+.mode-seg button:hover { background: #2d2d2d; color: var(--text); }
+.mode-seg button.on { background: var(--accent); color: #fff; }
+.mode-seg kbd {
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.4;
+  opacity: .75;
+}
+
+.viewer { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 14px; align-items: start; }
+.viewer-main { min-width: 0; }
+.viewer-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.header-modes { flex: none; }
+.header-modes button { height: 30px; }
+body[data-mode="draw"] .side-object,
+body[data-mode="draw"] .timeline-block { display: none; }
+body[data-mode="event"] .side-draw { display: none; }
+body[data-mode="draw"] .readout-event { display: none; }
+.stage-shell { min-width: 0; }
+.stage-bezel {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  background: #101010;
+  border: 1px solid #000;
+  border-radius: var(--radius);
+}
+.stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  background: #000;
+  overflow: hidden;
+  border-radius: 2px;
+  line-height: 0;
+  user-select: none;
+  touch-action: none;
+}
+.stage img { display: block; max-width: 100%; max-height: 66vh; width: auto; height: auto; }
+body[data-mode="event"] .stage { cursor: crosshair; }
+body[data-mode="draw"] .stage { cursor: crosshair; }
+
+.all-layer, .diff-layer, #draw-canvas, .sel-box, .hover-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#draw-canvas { z-index: 4; pointer-events: none; }
+body[data-mode="draw"] #draw-canvas { pointer-events: auto; touch-action: none; }
+.all-layer { z-index: 2; pointer-events: none; }
+.diff-layer { z-index: 3; pointer-events: none; }
+.allbox {
+  position: absolute;
+  border: 1px dashed rgba(77, 157, 224, .38);
+  border-radius: 1px;
+}
+.allbox.key { border-color: rgba(232, 163, 61, .55); }
+.allbox .alltag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, .55);
+  color: #b9d8f2;
+  font: 9px/1.45 var(--font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.diff-box {
+  position: absolute;
+  border: 1px solid var(--red);
+  background: rgba(229, 72, 77, .13);
+  border-radius: 2px;
+}
+.diff-box.reference {
+  border-style: dashed;
+  border-color: var(--blue);
+  background: rgba(77, 157, 224, .12);
+}
+.sel-box {
+  z-index: 6;
+  pointer-events: none;
+  border: 1.5px solid var(--accent);
+  background: rgba(77, 157, 224, .10);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
+}
+.sel-box.dim { border-style: dashed; background: rgba(77, 157, 224, .05); opacity: .8; }
+.sel-tag {
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  max-width: 260px;
+  padding: 1px 5px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 2px 2px 0 0;
+  font: 10px/1.5 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hover-box {
+  z-index: 7;
+  pointer-events: none;
+  border: 1px dashed var(--amber);
+  background: rgba(232, 163, 61, .10);
+  border-radius: 2px;
+}
+.hover-tag {
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  max-width: 340px;
+  padding: 1px 5px;
+  background: var(--amber);
+  color: #1b1b1b;
+  border-radius: 2px 2px 0 0;
+  font: 10px/1.5 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hover-tag small { margin-left: 6px; opacity: .75; }
+
+.stage-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem 1rem;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.hud-frame { display: flex; align-items: baseline; gap: 5px; }
+.hud-label { font-size: 11px; letter-spacing: .06em; color: var(--dim); }
+.hud-number { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+.hud-sep, .hud-total { color: var(--dim); font-variant-numeric: tabular-nums; }
+.hud-time { color: var(--muted); white-space: nowrap; }
+.hud-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; font-size: 11px; }
+.hud-crumb button {
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.hud-crumb button:hover { text-decoration: underline; }
+.hud-crumb .sep { color: var(--dim); }
+
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+.transport-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex: none;
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12px;
+}
+.transport-btn:hover { background: var(--panel-3); border-color: #5c5c5c; }
+.transport-range { display: flex; flex: 1 1 12rem; flex-direction: column; gap: 2px; min-width: 8rem; }
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: #4a4a4a; border-radius: 2px; }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  background: #e8e8e8;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+.ticks { display: flex; justify-content: space-between; padding: 0 6px; }
+.ticks i { width: 1px; height: 3px; background: #4a4a4a; }
+.transport-readout {
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.transport-time { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+.snapshots-strip { margin-top: 10px; padding: 8px 10px; background: #1f1f1f; border: 1px solid var(--line); border-radius: var(--radius); }
+.snapshots { display: flex; flex-wrap: wrap; gap: 6px; }
+.snap {
+  display: flex;
+  flex: 1 1 110px;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 180px;
+  padding: 4px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-align: left;
+}
+.snap:hover { background: #262626; border-color: var(--line-strong); }
+.snap.active { border-color: var(--accent); background: var(--accent-wash); }
+.snap-thumb { display: block; width: 100%; height: 54px; overflow: hidden; background: #000; border: 1px solid var(--line); border-radius: 2px; }
+.snap-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: .85; }
+.snap-num { font-family: var(--font-mono); font-size: 9px; color: var(--dim); }
+.snap-label { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.snap.active .snap-num { color: var(--accent); }
+
+.side-block { padding: 10px; background: #1f1f1f; border: 1px solid var(--line); border-radius: var(--radius); }
+.side-head { display: flex; align-items: baseline; gap: .45rem; margin-bottom: 8px; }
+.side-head .index { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+.side-head h3 { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.side-note { margin-left: auto; font-size: 10px; color: var(--dim); }
+.hint { margin: .35rem 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.smallline { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+.smallline select { height: 24px; padding: 0 4px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
+
+.mini-btn, .ghost-btn, .primary-btn {
+  height: 26px;
+  padding: 0 .55rem;
+  background: #232323;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mini-btn:hover, .ghost-btn:hover { background: #2d2d2d; }
+.mini-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary-btn:hover { background: #5aa9e8; }
+.row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 16px;
+}
+.icon-btn:hover { background: #2d2d2d; color: var(--text); }
+kbd {
+  padding: 0 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.st-bound { color: #9fd0f5; border-color: #2e5f82; background: rgba(77, 157, 224, .12); }
+.st-missing { color: #ffb4b6; border-color: #6b3335; background: rgba(229, 72, 77, .12); }
+.st-undocumented { color: #e8c98a; border-color: #6b5a2f; background: rgba(232, 163, 61, .12); }
+.st-internal { color: var(--dim); }
+
+.selcard { display: flex; flex-direction: column; gap: 5px; }
+.selhead { display: flex; align-items: center; gap: 6px; }
+.selhead b { font-size: 13px; }
+.cls {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: #2b2b2b;
+  color: var(--muted);
+  font: 9px/1 var(--font-mono);
+}
+.cls.button { color: #9fd0f5; border-color: #35506a; }
+.star { color: var(--amber); font-size: 11px; }
+.path { font-size: 10px; color: var(--muted); overflow-wrap: anywhere; }
+.metaline { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+
+.event-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
+.eventrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 5px 6px;
+  background: #232323;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--text);
+  text-align: left;
+}
+.eventrow:hover { border-color: var(--line-strong); background: #262626; }
+.er-ev { font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.er-ev small { display: block; font-size: 9px; color: var(--dim); font-family: var(--font-ui); }
+.er-cb { color: #b9d8f2; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.er-badges { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
+
+.draw-tools { display: flex; flex-wrap: wrap; gap: 3px; }
+.draw-tools button {
+  height: 25px;
+  padding: 0 .42rem;
+  background: #232323;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 11px;
+}
+.draw-tools button:hover { background: #2d2d2d; }
+.draw-tools button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.draw-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.draw-options .small { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
+.draw-options input[type="range"] { width: 66px; }
+.draw-options input[type="number"] { width: 44px; height: 24px; padding: 0 3px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
+.palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.palette button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: var(--swatch);
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.palette button:hover { transform: scale(1.12); }
+.palette button.on { box-shadow: 0 0 0 2px #181818, 0 0 0 3px var(--accent); }
+.textline { width: 92px; height: 25px; padding: 0 5px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
+.field { display: block; margin: 6px 0; font-size: 11px; color: var(--muted); }
+.field input, .field textarea, .note-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px 7px;
+  background: #232323;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.field textarea, .note-input { min-height: 3.2rem; resize: vertical; }
+.field input:focus, .field textarea:focus, .note-input:focus, .textline:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-wash);
+}
+.notelist { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.notecard {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 5px 6px;
+  background: #232323;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--text);
+  text-align: left;
+}
+.notecard:hover { border-color: var(--line-strong); background: #262626; }
+.note-meta { display: flex; gap: 6px; align-items: baseline; font-size: 9px; color: var(--dim); font-family: var(--font-mono); }
+.note-text { font-size: 11px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.warn {
+  margin: 5px 0;
+  padding: 6px 7px;
+  border: 1px solid #6b5a2f;
+  border-left: 3px solid var(--amber);
+  border-radius: 3px;
+  background: rgba(232, 163, 61, .08);
+  color: #e8c98a;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.toggle { display: flex; align-items: flex-start; gap: .45rem; margin-top: 7px; font-size: 11px; color: var(--muted); cursor: pointer; }
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: .15rem 0 0;
+  background: #1b1b1b;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 7px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.popover {
+  position: fixed;
+  z-index: 90;
+  width: 378px;
+  max-height: 76vh;
+  overflow: auto;
+  padding: 9px;
+  background: #202020;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .65);
+}
+.phead { display: flex; align-items: center; gap: 6px; }
+.phead b { font-size: 12px; }
+.phead .icon-btn { margin-left: auto; }
+.phead .icon-btn + .icon-btn { margin-left: 0; }
+.ppath { margin: 2px 0 6px; font-family: var(--font-mono); font-size: 9.5px; color: var(--dim); overflow-wrap: anywhere; }
+.pbind { padding: 7px 0; border-top: 1px solid var(--line); }
+.pbind:first-of-type { border-top: 0; }
+.prow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 5px; }
+.prow .ev { color: #e8e8e8; font-size: 10px; }
+.prow .cb { color: #b9d8f2; font-size: 10px; }
+.prow .arrow { color: var(--dim); }
+.plabel { display: block; margin: 5px 0 2px; font-size: 10px; color: var(--dim); }
+.pinput {
+  width: 100%;
+  padding: 4px 6px;
+  background: #232323;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 11px;
+}
+.pinput:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-wash); }
+textarea.pinput { resize: vertical; min-height: 2.7rem; }
+.pcomments { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.pcomment { padding: 3px 5px; background: #262626; border-radius: 3px; font-size: 10px; color: var(--muted); }
+.padd { display: flex; gap: 4px; margin-top: 5px; }
+.padd input { flex: 1; min-width: 0; padding: 4px 6px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 10px; }
+.padd button { height: 24px; }
+.pactions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.pactions select { height: 24px; padding: 0 3px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 10px; }
+.pactions button { height: 24px; padding: 0 .45rem; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 10px; }
+.pactions button:hover { background: #2d2d2d; }
+.pactions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pfoot { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 9.5px; color: var(--dim); }
+.alias-note { margin-top: 4px; font-size: 10px; color: var(--dim); }
+.empty { padding: 8px 0; color: var(--dim); font-size: 11px; }
+
+.drawer-backdrop { position: fixed; inset: 52px 0 0; z-index: 80; background: rgba(0, 0, 0, .35); }
+.detail-drawer {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  z-index: 85;
+  width: min(430px, 100vw);
+  overflow: auto;
+  background: #202020;
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, .55);
+}
+#detail-inner { padding: 12px; }
+.drawer-head { display: flex; align-items: flex-start; gap: 8px; }
+.drawer-head h3 { font-size: 14px; }
+.drawer-head .icon-btn { margin-left: auto; }
+.drawer-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
+.dcard { margin-top: 8px; padding: 8px; background: #1b1b1b; border: 1px solid var(--line); border-radius: 4px; }
+.dcard.sel { border-color: #35506a; box-shadow: 0 0 0 1px rgba(77, 157, 224, .2); }
+.dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
+.dhead .ev { font-size: 10px; }
+.dhead .cb { font-size: 10px; color: #b9d8f2; }
+.drawer-foot { margin-top: 10px; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .68);
+}
+.modal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(680px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+.modal-head { display: flex; align-items: center; gap: 8px; }
+.modal-head h3 { font-size: 14px; }
+.modal-head .icon-btn { margin-left: auto; }
+.help-list { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12px; }
+.help-list kbd { justify-self: start; font-size: 10px; padding: 1px 5px; }
+
+.wb-panel { width: min(1000px, 100%); }
+.wb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wb-head h3 { font-size: 14px; }
+.wb-scope-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 3px; }
+.wb-scope-seg button { height: 25px; padding: 0 .55rem; border: 0; border-right: 1px solid var(--line-strong); background: #232323; color: var(--muted); font-size: 11px; }
+.wb-scope-seg button:last-child { border-right: 0; }
+.wb-scope-seg button.on { background: var(--accent); color: #fff; }
+.wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wb-tools button { height: 25px; padding: 0 .45rem; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
+.wb-tools button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wb-tools .palette button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: var(--swatch);
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+}
+.wb-tools .palette button.on { box-shadow: 0 0 0 2px #181818, 0 0 0 3px var(--accent); }
+.wb-tools .small { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
+.wb-tools input[type="range"] { width: 62px; }
+.wb-tools input[type="number"] { width: 44px; height: 24px; padding: 0 3px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
+.wb-stage { align-self: center; max-width: 100%; overflow: hidden; background: #fff; border-radius: 4px; }
+.wb-stage canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+#wb-text { width: 100%; min-height: 2.6rem; padding: 6px 8px; background: #232323; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); font-size: 12px; resize: vertical; }
+.wb-foot { display: flex; align-items: center; gap: 8px; }
+.wb-foot .hint { margin: 0 auto 0 0; }
+
+.timeline-block { padding: 0 14px 14px; }
+.table-wrap { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
+#timeline { width: 100%; border-collapse: collapse; font-size: 11px; }
+#timeline th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  background: #202020;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+}
+#timeline td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+#timeline tbody tr { cursor: pointer; }
+#timeline tbody tr:hover { background: #262626; }
+#timeline .tframe { font-family: var(--font-mono); color: var(--text); white-space: nowrap; }
+#timeline .ttype { font-family: var(--font-mono); color: var(--dim); white-space: nowrap; }
+
+.colophon { display: flex; justify-content: space-between; gap: 1rem; padding: 12px 2px 0; color: var(--dim); font-size: 11px; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 130;
+  transform: translateX(-50%);
+  max-width: 80vw;
+  padding: 7px 12px;
+  background: #2d2d2d;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.toast[hidden] { display: none !important; }
+
+@media (max-width: 1060px) {
+  .viewer { grid-template-columns: minmax(0, 1fr); }
+  .viewer-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .record-state, .mode-note, .proto-chip { display: none; }
+}
+@media (max-width: 680px) {
+  .masthead { gap: .5rem; }
+  .session-picker { max-width: none; }
+  .app-picker, .manage-btn:not(.help-btn) { display: none; }
+  .readout { gap: .8rem; }
+  .readout-item { min-width: 3rem; }
+  .popover { width: calc(100vw - 20px); }
+  .detail-drawer { width: 100vw; }
+}
+</style>
+</head>
+<body data-mode="draw">
+<header class="masthead">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">LVGL 检视台</span>
+  </div>
+  <span class="proto-chip">单页原型</span>
+  <form class="session-picker" onsubmit="return false">
+    <label for="session-select">会话</label>
+    <select id="session-select" data-toast="原型：切换会话会重载帧、timeline 和对象快照">
+      <option>20261120-222307-6f48 · xiaohongshu · 23 帧</option>
+      <option>20261120-231104-13a2 · xiaohongshu · 18 帧</option>
+      <option>20261119-190845-9c11 · coffee · 31 帧</option>
+    </select>
+  </form>
+  <div class="app-picker">
+    <label for="app-select">应用</label>
+    <select id="app-select" data-toast="原型：应用切换后重新读取对象快照">
+      <option>xiaohongshu</option>
+      <option>coffee</option>
+      <option>intro</option>
+    </select>
+  </div>
+  <button class="manage-btn" type="button" data-toast="原型：应用管理入口保持不变">应用管理</button>
+  <div class="mode-seg header-modes" role="group" aria-label="标注方式">
+    <button type="button" data-mode-btn="draw" class="on">普通标注</button>
+    <button type="button" data-mode-btn="event">事件标注</button>
+  </div>
+  <button class="manage-btn help-btn" type="button" data-help>帮助</button>
+  <div class="record-controls">
+    <span class="record-state"><span class="record-dot" aria-hidden="true"></span><span>回放中</span></span>
+    <span class="mode-note">对象快照 · 只读</span>
+    <button class="record-btn" type="button" data-toast="原型：录制入口和真实页面一致；这里只演示回放"><span class="record-dot" aria-hidden="true"></span>录制</button>
+    <button class="test-btn" type="button" data-toast="原型：测试入口和真实页面一致；这里只演示回放"><span class="record-dot" aria-hidden="true"></span>测试</button>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="panel" id="replay">
+    <div class="panel-head">
+      <div class="panel-title">
+        <h2>检视台</h2>
+        <span class="session-tag">20261120-222307-6f48</span>
+      </div>
+      <div class="readout" aria-label="会话统计">
+        <div class="readout-item"><span class="readout-label">帧数</span><span class="readout-value" id="count-frames">23</span></div>
+        <div class="readout-item"><span class="readout-label">对象</span><span class="readout-value" id="count-objects">20</span></div>
+        <div class="readout-item readout-event"><span class="readout-label">用户绑定</span><span class="readout-value" id="count-bindings">0</span></div>
+      </div>
+    </div>
+
+    <div class="viewer">
+      <div class="viewer-main">
+        <div class="stage-shell">
+          <div class="stage-bezel">
+            <div class="stage" id="stage">
+              <img id="frame-image" src="frame.png" alt="第 12 帧">
+              <div class="all-layer" id="all-layer" hidden></div>
+              <div class="diff-layer" id="diff-layer" hidden>
+                <span class="diff-box" style="left:62.6%;top:58.2%;width:7.2%;height:4.8%"></span>
+                <span class="diff-box reference" style="left:64.6%;top:8.2%;width:4.4%;height:4.6%"></span>
+              </div>
+              <canvas id="draw-canvas" width="800" height="600" aria-label="帧标注画布"></canvas>
+              <div class="sel-box" id="sel-box" hidden><span class="sel-tag"></span></div>
+              <div class="hover-box" id="hover-box" hidden><span class="hover-tag"></span></div>
+            </div>
+          </div>
+          <div class="stage-hud">
+            <div class="hud-frame">
+              <span class="hud-label">FRAME</span>
+              <span class="hud-number" id="hud-frame-no">0012</span>
+              <span class="hud-sep">/</span>
+              <span class="hud-total" id="hud-total">23</span>
+            </div>
+            <div class="hud-time" id="hud-time">t = 444 ms</div>
+            <div class="hud-crumb" id="hud-crumb"></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button id="frame-prev" class="transport-btn" type="button" title="上一帧（[）" aria-label="上一帧">◂</button>
+          <div class="transport-range">
+            <input id="frame-slider" type="range" min="1" max="23" value="12" aria-label="帧位置">
+            <div class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <button id="frame-next" class="transport-btn" type="button" title="下一帧（]）" aria-label="下一帧">▸</button>
+          <span id="frame-position" class="transport-readout">12 / 23</span>
+          <span id="frame-time" class="transport-time">t=444 ms</span>
+        </div>
+
+        <section class="snapshots-strip">
+          <div class="side-head"><span class="index">05</span><h3>关键画面</h3><span class="side-note">点击跳转</span></div>
+          <div id="snapshots" class="snapshots"></div>
+        </section>
+      </div>
+
+      <aside class="viewer-side">
+        <section class="side-block side-object">
+          <div class="side-head"><span class="index">01</span><h3>对象与事件</h3><span class="side-note">点击画面</span></div>
+          <div id="object-body"></div>
+        </section>
+        <section class="side-block side-draw">
+          <div class="side-head"><span class="index">01</span><h3>标注</h3><span class="side-note">B</span></div>
+          <div id="draw-body"></div>
+        </section>
+        <section class="side-block side-wb">
+          <div class="side-head"><span class="index">02</span><h3>白板与证据</h3></div>
+          <div id="wb-body"></div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="timeline-block">
+      <div class="side-head"><span class="index">03</span><h3>时间线</h3><span class="side-note">点击行跳帧 / 选对象</span></div>
+      <div class="table-wrap">
+        <table id="timeline">
+          <thead><tr><th>类型</th><th>帧</th><th>时间</th><th>详情</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <footer class="colophon">
+    <span>LVGL 检视台 · 单页原型</span>
+    <span>普通标注、事件标注与白板都在同一页；判定由人给出。</span>
+  </footer>
+</main>
+
+<div id="popover" class="popover" hidden></div>
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="detail-drawer" class="detail-drawer" hidden><div id="detail-inner"></div></aside>
+
+<div class="modal" id="help-modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-head"><h3 id="help-title">帮助</h3><button class="icon-btn" type="button" data-close-modal aria-label="关闭">×</button></div>
+    <p class="hint" style="margin:0">普通标注只画画面，不显示对象和事件；事件标注只查事件、写业务描述和评论，不显示画面标注。两者用 <kbd>Tab</kbd> 切换。</p>
+    <div class="help-list">
+      <kbd>Tab</kbd><span>切换 普通标注 / 事件标注</span>
+      <kbd>W</kbd><span>打开 / 关闭白板</span>
+      <kbd>[ ]</kbd><span>上一帧 / 下一帧（也可用 ← →）</span>
+      <kbd>?</kbd><span>打开这个帮助</span>
+      <kbd>Esc</kbd><span>依次关闭浮层、详情、白板</span>
+    </div>
+    <p class="hint">输入框里按这些键不会触发模式切换。</p>
+  </div>
+</div>
+
+<div class="modal" id="whiteboard-modal" hidden>
+  <div class="modal-panel wb-panel" role="dialog" aria-modal="true" aria-labelledby="wb-title">
+    <div class="wb-head">
+      <h3 id="wb-title">白板说明</h3>
+      <div class="wb-scope-seg" id="wb-scope" role="group" aria-label="白板作用域">
+        <button type="button" data-wb-scope="frame" class="on">这一帧</button>
+        <button type="button" data-wb-scope="range">这一段</button>
+        <button type="button" data-wb-scope="global">全局</button>
+      </div>
+      <span class="hint" id="wb-scope-label"></span>
+      <button class="icon-btn" type="button" data-close-modal aria-label="关闭">×</button>
+    </div>
+    <div class="wb-tools" id="wb-tools"></div>
+    <div class="wb-stage"><canvas id="wb-canvas" width="800" height="480" aria-label="白板画布"></canvas></div>
+    <textarea id="wb-text" rows="2" placeholder="一句话说明：AI 主要读这段文字和画布上的文字，图形只是辅助"></textarea>
+    <div class="wb-foot"><span class="hint" id="wb-status" role="status"></span><button class="primary-btn" type="button" data-wb-save>保存白板</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const APP = {
+  name: "xiaohongshu",
+  lvgl: "9.6.0",
+  display: [800, 600],
+  session: "20261120-222307-6f48",
+  frame: 12,
+  frames: 23,
+  screen: "main_screen"
+};
+
+const EVENT_NAMES = {
+  LV_EVENT_CLICKED: "点击",
+  LV_EVENT_PRESSED: "按下",
+  LV_EVENT_LONG_PRESSED: "长按",
+  LV_EVENT_VALUE_CHANGED: "值变化",
+  LV_EVENT_SCROLL: "滚动",
+  LV_EVENT_KEY: "按键",
+  LV_EVENT_FOCUSED: "获得焦点",
+  LV_EVENT_READY: "就绪",
+  LV_EVENT_CANCEL: "取消"
+};
+const STATUS_LABEL = {
+  bound: "已绑定",
+  missing: "未实现",
+  undocumented: "未说明",
+  internal: "LVGL 内部"
+};
+
+const RAW = [
+  { id: "main_screen", name: "main_screen", klass: "lv_obj", parent: null, rect: [0, 0, 800, 600], visible: true, container: true },
+  { id: "header", name: "header", klass: "lv_obj", parent: "main_screen", rect: [258, 45, 290, 35], visible: true, container: true },
+  {
+    id: "tab_follow", name: "tab_follow", klass: "lv_button", parent: "header", rect: [338, 51, 40, 22], visible: true, text: "关注",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "切换到关注流", effects: "切换 tab / 更新选中态", actual: { cb: "feed_tab_event_cb", file: "user/app/xiaohongshu/feed.c:41", userData: "tab=follow" } }]
+  },
+  {
+    id: "tab_discover", name: "tab_discover", klass: "lv_button", parent: "header", rect: [388, 51, 40, 22], visible: true, text: "发现", key: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "保持当前发现流，并回到顶部", effects: "滚动到顶 / 保持选中", actual: { cb: "feed_tab_event_cb", file: "user/app/xiaohongshu/feed.c:41", userData: "tab=discover" } }]
+  },
+  {
+    id: "tab_nearby", name: "tab_nearby", klass: "lv_button", parent: "header", rect: [438, 51, 40, 22], visible: true, text: "附近",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "切换到附近页", effects: "切换 tab", actual: null }]
+  },
+  {
+    id: "search_btn", name: null, klass: "lv_button", parent: "header", rect: [518, 51, 26, 26], visible: true, text: null, key: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开搜索页", effects: "打开搜索页", actual: null }]
+  },
+  {
+    id: "feed_list", name: "feed_list", klass: "lv_obj", parent: "main_screen", rect: [258, 112, 290, 410], visible: true, container: true,
+    bindings: [
+      { event: "LV_EVENT_SCROLL", expected: "滚动到底部时加载更多笔记", effects: "加载下一页", actual: { cb: "feed_scroll_event_cb", file: "user/app/xiaohongshu/feed.c:150" } },
+      { event: "—", expected: "", effects: "对象销毁时取消观察者订阅", actual: { cb: "unsubscribe_on_delete_cb", file: "engine/lvgl/9.6/src/core/lv_observer.c:606", internal: true } }
+    ]
+  },
+  {
+    id: "note_row_1", name: "note_row_1", klass: "lv_obj", parent: "feed_list", rect: [258, 115, 290, 105], visible: true, key: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开笔记详情", effects: "打开笔记详情", actual: { cb: "note_open_event_cb", file: "user/app/xiaohongshu/note_row.c:88", userData: "note_id=318" } }]
+  },
+  {
+    id: "follow_btn_1", name: "follow_btn_1", klass: "lv_button", parent: "note_row_1", rect: [503, 121, 46, 22], visible: true, text: "关注",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "关注作者，按钮变为已关注", effects: "关注作者 / 刷新按钮", actual: { cb: "follow_event_cb", file: "user/app/xiaohongshu/note_row.c:112", userData: "author_id=42" } }]
+  },
+  {
+    id: "like_btn_1", name: "like_btn_1", klass: "lv_button", parent: "note_row_1", rect: [500, 191, 48, 22], visible: true, text: "3348",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "", effects: "点赞 / 数字 +1", actual: { cb: "like_event_cb", file: "user/app/xiaohongshu/note_row.c:130" } }]
+  },
+  {
+    id: "note_row_2", name: "note_row_2", klass: "lv_obj", parent: "feed_list", rect: [258, 232, 290, 105], visible: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开笔记详情", effects: "打开笔记详情", actual: { cb: "note_open_event_cb", file: "user/app/xiaohongshu/note_row.c:88", userData: "note_id=204" } }]
+  },
+  {
+    id: "follow_btn_2", name: "follow_btn_2", klass: "lv_button", parent: "note_row_2", rect: [503, 238, 46, 22], visible: true, text: "已关注", checked: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "取消关注并恢复按钮", effects: "取消关注 / 刷新按钮", actual: { cb: "unfollow_event_cb", file: "user/app/xiaohongshu/note_row.c:118", userData: "author_id=77" } }]
+  },
+  {
+    id: "like_btn_2", name: "like_btn_2", klass: "lv_button", parent: "note_row_2", rect: [500, 308, 48, 22], visible: true, text: "987",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "", effects: "点赞 / 数字 +1", actual: { cb: "like_event_cb", file: "user/app/xiaohongshu/note_row.c:130" } }]
+  },
+  {
+    id: "note_row_3", name: "note_row_3", klass: "lv_obj", parent: "feed_list", rect: [258, 349, 290, 105], visible: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开笔记详情", effects: "打开笔记详情", actual: { cb: "note_open_event_cb", file: "user/app/xiaohongshu/note_row.c:88", userData: "note_id=991" } }]
+  },
+  {
+    id: "follow_btn_3", name: "follow_btn_3", klass: "lv_button", parent: "note_row_3", rect: [503, 355, 46, 22], visible: true, text: "关注",
+    bindings: [{
+      event: "LV_EVENT_CLICKED", expected: "关注作者", effects: "关注作者 / 刷新按钮",
+      actual: { cb: "follow_event_cb", file: "user/app/xiaohongshu/note_row.c:112", userData: "author_id=19" },
+      comments: ["点击后闪了一下，又变回关注"]
+    }]
+  },
+  {
+    id: "like_btn_3", name: "like_btn_3", klass: "lv_button", parent: "note_row_3", rect: [500, 425, 48, 22], visible: true, text: "1209",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "", effects: "点赞 / 数字 +1", actual: { cb: "like_event_cb", file: "user/app/xiaohongshu/note_row.c:130" } }]
+  },
+  { id: "tabbar", name: "tabbar", klass: "lv_obj", parent: "main_screen", rect: [258, 530, 290, 45], visible: true, container: true },
+  {
+    id: "tab_home", name: "tab_home", klass: "lv_button", parent: "tabbar", rect: [264, 538, 48, 28], visible: true, text: "首页", key: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "回到首页", effects: "切换底部页签", actual: { cb: "bottom_nav_event_cb", file: "user/app/xiaohongshu/tabbar.c:24", userData: "home" } }]
+  },
+  {
+    id: "tab_market", name: "tab_market", klass: "lv_button", parent: "tabbar", rect: [330, 538, 48, 28], visible: true, text: "市集",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开市集", effects: "切换底部页签", actual: { cb: "bottom_nav_event_cb", file: "user/app/xiaohongshu/tabbar.c:24", userData: "market" } }]
+  },
+  {
+    id: "create_btn", name: "create_btn", klass: "lv_button", parent: "tabbar", rect: [394, 533, 50, 32], visible: true, text: "+", key: true,
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开发布页", effects: "打开发布页", actual: { cb: "compose_event_cb", file: "user/app/xiaohongshu/tabbar.c:40" } }]
+  },
+  {
+    id: "tab_message", name: "tab_message", klass: "lv_button", parent: "tabbar", rect: [450, 538, 48, 28], visible: true, text: "消息",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开消息页", effects: "切换底部页签", actual: null }]
+  },
+  {
+    id: "tab_me", name: "tab_me", klass: "lv_button", parent: "tabbar", rect: [506, 538, 48, 28], visible: true, text: "我",
+    bindings: [{ event: "LV_EVENT_CLICKED", expected: "打开个人页", effects: "切换底部页签", actual: { cb: "bottom_nav_event_cb", file: "user/app/xiaohongshu/tabbar.c:24", userData: "me" } }]
+  }
+];
+
+const TRACE = [
+  { frame: 2, t: "0.05s", device: "pointer", action: "down", x: 410, y: 62, oid: "tab_discover" },
+  { frame: 2, t: "0.09s", device: "pointer", action: "up", x: 410, y: 62, oid: "tab_discover", event: "LV_EVENT_CLICKED" },
+  { frame: 4, t: "0.16s", device: "pointer", action: "down", x: 523, y: 132, oid: "follow_btn_1" },
+  { frame: 4, t: "0.20s", device: "pointer", action: "up", x: 523, y: 132, oid: "follow_btn_1", event: "LV_EVENT_CLICKED" },
+  { frame: 5, t: "0.24s", device: "pointer", action: "move", x: 300, y: 260, oid: "feed_list", event: "LV_EVENT_SCROLL" },
+  { frame: 7, t: "0.31s", device: "pointer", action: "down", x: 300, y: 190, oid: "note_row_2" },
+  { frame: 7, t: "0.35s", device: "pointer", action: "up", x: 300, y: 190, oid: "note_row_2", event: "LV_EVENT_CLICKED" },
+  { frame: 9, t: "0.42s", device: "key", action: "press", key: "RIGHT", oid: null },
+  { frame: 10, t: "0.47s", device: "pointer", action: "down", x: 420, y: 550, oid: "create_btn" },
+  { frame: 10, t: "0.51s", device: "pointer", action: "up", x: 420, y: 550, oid: "create_btn", event: "LV_EVENT_CLICKED" },
+  { frame: 12, t: "0.58s", device: "pointer", action: "down", x: 280, y: 550, oid: "tab_home" },
+  { frame: 12, t: "0.62s", device: "pointer", action: "up", x: 280, y: 550, oid: "tab_home", event: "LV_EVENT_CLICKED" }
+];
+
+const SNAPS = [
+  { frame: 3, label: "发现流" },
+  { frame: 7, label: "笔记详情" },
+  { frame: 12, label: "关注态" }
+];
+
+const OBJ = RAW.map(function (o) {
+  return Object.assign({}, o, { bindings: (o.bindings || []).slice() });
+});
+const BYID = {};
+OBJ.forEach(function (o) { BYID[o.id] = o; });
+
+(function computePaths() {
+  OBJ.forEach(function (o) {
+    if (!o.parent) {
+      o.hasNativePath = !!o.name;
+      o.pathNative = o.name || null;
+      return;
+    }
+    const parent = BYID[o.parent];
+    o.hasNativePath = !!(o.name && parent.hasNativePath);
+    o.pathNative = o.hasNativePath ? parent.pathNative + "/" + o.name : null;
+  });
+  const counters = {};
+  OBJ.forEach(function (o) {
+    if (!o.parent) {
+      o.synth = "lv_screen";
+      o.pathAuto = o.name || o.synth;
+      return;
+    }
+    const key = o.parent + "|" + o.klass;
+    counters[key] = (counters[key] || 0) + 1;
+    o.synth = o.klass + "#" + counters[key];
+    o.pathAuto = BYID[o.parent].pathAuto + "/" + (o.name || o.synth);
+  });
+})();
+
+const state = {
+  mode: "draw",
+  frame: APP.frame,
+  business: "小红书发现流：顶部切换关注 / 发现 / 附近；信息流点击进入笔记详情；关注和点赞就地更新。",
+  selectedId: "tab_discover",
+  selectedBindingKey: "tab_discover:0",
+  hoverId: null,
+  showAll: false,
+  showDiff: false,
+  popover: null,
+  detail: null,
+  noteText: "",
+  annotations: [
+    {
+      id: "a1",
+      frame: 12,
+      text: "关注后按钮没有变成已关注，应该切换为「已关注」态。",
+      bbox: [497, 349, 57, 36],
+      shapes: [
+        { tool: "rect", color: "#e5484d", width: 2, points: [[497, 349], [554, 385]] },
+        { tool: "arrow", color: "#e5484d", width: 2, points: [[410, 322], [496, 360]] },
+        { tool: "text", color: "#e5484d", width: 16, text: "应该变成已关注", points: [[300, 310]] }
+      ]
+    }
+  ],
+  draftShapes: [],
+  undo: [],
+  redo: [],
+  drawing: null,
+  drawTool: "paint",
+  drawColor: "#00c8ff",
+  drawWidth: 6,
+  drawFont: 18,
+  drawText: "这里不对",
+  whiteboards: [
+    { id: "w1", scope: "global", frame: null, range: null, text: "整体风格：暗色卡片；关注按钮点击后必须切换为「已关注」。", shapes: [] }
+  ],
+  wb: {
+    open: false,
+    editId: null,
+    scope: "frame",
+    tool: "paint",
+    color: "#111111",
+    width: 4,
+    font: 20,
+    text: "",
+    textLabel: "说明",
+    shapes: [],
+    drawing: null,
+    undo: [],
+    redo: []
+  }
+};
+
+const $ = function (id) { return document.getElementById(id); };
+const stage = $("stage");
+const img = $("frame-image");
+const canvas = $("draw-canvas");
+const ctx = canvas.getContext("2d");
+const allLayer = $("all-layer");
+const diffLayer = $("diff-layer");
+const selBox = $("sel-box");
+const hoverBox = $("hover-box");
+const popover = $("popover");
+const drawer = $("detail-drawer");
+const drawerBackdrop = $("drawer-backdrop");
+const toastEl = $("toast");
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+function displayName(o) {
+  if (!o) return "—";
+  return o.alias || o.name || o.synth;
+}
+function pathOf(o) {
+  if (!o) return "";
+  return o.pathAuto;
+}
+function clsAbbr(k) { return ({ lv_button: "btn", lv_obj: "obj", lv_label: "lbl", lv_image: "img" })[k] || "obj"; }
+function clsKey(k) { return k.replace("lv_", ""); }
+function depthOf(o) {
+  let d = 0;
+  let p = o.parent;
+  while (p) { d++; p = BYID[p] ? BYID[p].parent : null; }
+  return d;
+}
+function bindingsOf(o) { return (o && o.bindings) || []; }
+function userBindings(o) { return bindingsOf(o).filter(function (b) { return !(b.actual && b.actual.internal); }); }
+function bindingKey(o, idx) { return o.id + ":" + idx; }
+function bindingFromKey(key) {
+  if (!key) return null;
+  const parts = key.split(":");
+  const o = BYID[parts[0]];
+  const b = o && o.bindings ? o.bindings[+parts[1]] : null;
+  return o && b ? { o: o, b: b, idx: +parts[1], key: key } : null;
+}
+function statusOf(b) {
+  if (b.actual && b.actual.internal) return "internal";
+  if (b.expected && b.actual) return "bound";
+  if (b.expected) return "missing";
+  if (b.actual) return "undocumented";
+  return "empty";
+}
+function statusBadge(st) {
+  if (!STATUS_LABEL[st]) return "";
+  return '<span class="badge st-' + st + '">' + STATUS_LABEL[st] + "</span>";
+}
+function counts() {
+  let user = 0;
+  OBJ.forEach(function (o) {
+    user += userBindings(o).length;
+  });
+  return { objects: OBJ.length, bindings: user };
+}
+
+function hitTest(x, y) {
+  const hits = OBJ.filter(function (o) {
+    return o.visible !== false &&
+      x >= o.rect[0] && x <= o.rect[0] + o.rect[2] &&
+      y >= o.rect[1] && y <= o.rect[1] + o.rect[3];
+  });
+  hits.sort(function (a, b) {
+    const d = depthOf(b) - depthOf(a);
+    if (d) return d;
+    return (a.rect[2] * a.rect[3]) - (b.rect[2] * b.rect[3]);
+  });
+  return hits.length ? hits[0].id : null;
+}
+function stagePoint(e) {
+  const r = stage.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) / r.width * APP.display[0],
+    y: (e.clientY - r.top) / r.height * APP.display[1]
+  };
+}
+function canvasPoint(e, el, w, h) {
+  const r = el.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) / r.width * w,
+    y: (e.clientY - r.top) / r.height * h
+  };
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(function () { toastEl.hidden = true; }, 1800);
+}
+
+function setMode(mode) {
+  if (state.drawing) commitDrawing();
+  state.mode = mode;
+  hideHover();
+  if (mode !== "event") { hidePopover(); closeDetail(); }
+  refresh();
+}
+function toggleMode() {
+  setMode(state.mode === "draw" ? "event" : "draw");
+  toast(state.mode === "draw" ? "普通标注" : "事件标注");
+}
+function hideHover() {
+  state.hoverId = null;
+  hoverBox.hidden = true;
+}
+function hidePopover() {
+  state.popover = null;
+  popover.hidden = true;
+}
+function closeDetail() {
+  state.detail = null;
+  drawer.hidden = true;
+  drawerBackdrop.hidden = true;
+}
+
+function updateReadout() {
+  const c = counts();
+  $("count-frames").textContent = String(APP.frames);
+  $("count-objects").textContent = String(c.objects);
+  $("count-bindings").textContent = String(c.bindings);
+}
+function updateModeBar() {
+  document.querySelectorAll("[data-mode-btn]").forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-mode-btn") === state.mode);
+  });
+  const setIndex = function (selector, text) {
+    const el = document.querySelector(selector);
+    if (el) el.textContent = text;
+  };
+  if (state.mode === "draw") {
+    setIndex(".side-draw .index", "01");
+  } else {
+    setIndex(".side-object .index", "01");
+  }
+  setIndex(".side-wb .index", "02");
+  setIndex(".timeline-block .index", "03");
+}
+function updateFrameUi() {
+  const n = state.frame;
+  const t = 40 + n * 37;
+  img.alt = "第 " + n + " 帧";
+  $("hud-frame-no").textContent = String(n).padStart(4, "0");
+  $("hud-total").textContent = String(APP.frames);
+  $("hud-time").textContent = "t = " + t + " ms";
+  $("frame-position").textContent = n + " / " + APP.frames;
+  $("frame-time").textContent = "t=" + t + " ms";
+  $("frame-slider").value = String(n);
+  document.querySelectorAll("[data-snap-frame]").forEach(function (b) {
+    b.classList.toggle("active", Number(b.getAttribute("data-snap-frame")) === n);
+  });
+}
+function updateHud() {
+  updateFrameUi();
+  const el = $("hud-crumb");
+  if (state.mode !== "event") {
+    el.innerHTML = '<span class="hint">普通标注：画面标注不关联事件</span>';
+    return;
+  }
+  const o = BYID[state.selectedId];
+  if (!o) {
+    el.innerHTML = '<span class="hint">点击画面检查对象</span>';
+    return;
+  }
+  const chain = [];
+  let cur = o;
+  while (cur) { chain.unshift(cur); cur = cur.parent ? BYID[cur.parent] : null; }
+  el.innerHTML = chain.map(function (c) {
+    return '<button type="button" data-select="' + esc(c.id) + '">' + esc(displayName(c)) + "</button>";
+  }).join('<span class="sep">/</span>');
+}
+function rectStyle(r) {
+  return "left:" + (r[0] / APP.display[0] * 100) + "%;top:" + (r[1] / APP.display[1] * 100) +
+    "%;width:" + (r[2] / APP.display[0] * 100) + "%;height:" + (r[3] / APP.display[1] * 100) + "%";
+}
+function updateSelBox() {
+  const o = BYID[state.selectedId];
+  if (!o || state.mode !== "event") { selBox.hidden = true; return; }
+  selBox.hidden = false;
+  selBox.classList.remove("dim");
+  selBox.style.cssText = rectStyle(o.rect);
+  selBox.querySelector(".sel-tag").textContent =
+    (o.key ? "★ " : "") + displayName(o) + " · " + o.klass;
+}
+function renderAllOutlines() {
+  if (!state.showAll || state.mode !== "event") { allLayer.hidden = true; return; }
+  allLayer.hidden = false;
+  allLayer.innerHTML = OBJ.filter(function (o) { return o.id !== APP.screen; }).map(function (o) {
+    return '<span class="allbox' + (o.key ? " key" : "") + '" style="' + rectStyle(o.rect) + '">' +
+      (o.key ? '<span class="alltag">' + esc(displayName(o)) + "</span>" : "") + "</span>";
+  }).join("");
+}
+function updateDiff() {
+  diffLayer.hidden = !state.showDiff;
+}
+
+function eventRowHtml(o, b, idx) {
+  const key = bindingKey(o, idx);
+  const cb = b.actual ? b.actual.cb : "未检测到回调";
+  const st = statusOf(b);
+  return '<button type="button" class="eventrow" data-event-row="' + esc(key) + '">' +
+    '<span class="er-ev mono">' + esc(b.event) + "<small>" + esc(EVENT_NAMES[b.event] || "") + "</small></span>" +
+    '<span class="er-cb mono">' + esc(cb) + "</span>" +
+    '<span class="er-badges">' + statusBadge(st) + "</span></button>";
+}
+
+function renderObjectSide() {
+  const el = $("object-body");
+  const o = BYID[state.selectedId];
+  if (!o) {
+    el.innerHTML = '<p class="hint">点击画面中的元素。</p>';
+    return;
+  }
+  const bs = userBindings(o);
+  let html = '<div class="selcard">' +
+    '<div class="selhead"><span class="cls ' + clsKey(o.klass) + '">' + clsAbbr(o.klass) + "</span><b>" +
+    esc(displayName(o)) + "</b>" + (o.key ? '<span class="star">★</span>' : "") + "</div>" +
+    '<div class="path mono">' + esc(pathOf(o)) + "</div>" +
+    '<div class="metaline">' + esc(o.klass) + " · " + o.rect[2] + "×" + o.rect[3] +
+    (o.text ? " · “" + esc(o.text) + "”" : "") + "</div>";
+  if (!bs.length) {
+    html += '<p class="empty">这个对象没有用户绑定。</p>';
+  } else {
+    html += '<div class="event-list">' + bs.map(function (b) {
+      return eventRowHtml(o, b, bindingsOf(o).indexOf(b));
+    }).join("") + "</div>";
+  }
+  html += '<div class="row">' +
+    '<button type="button" class="mini-btn" data-open-detail="' + esc(o.id) + '">详情</button>' +
+    "</div>";
+  html += '<label class="toggle"><input type="checkbox" data-toggle-all' + (state.showAll ? " checked" : "") + "> 显示全部对象轮廓</label>";
+  if (!o.pathNative) {
+    html += '<div class="warn"><b>自动合成</b>：这个对象没有原生 name，显示名和锚点用 <span class="mono">' + esc(pathOf(o)) + "</span>。布局改动后可能漂移，应用代码不需要加命名调用。</div>";
+  }
+  el.innerHTML = html;
+}
+
+function toolsHtml() {
+  const tools = [["paint", "画笔"], ["rect", "矩形"], ["ellipse", "椭圆"], ["arrow", "箭头"], ["line", "直线"], ["highlight", "高亮"], ["text", "文字"]];
+  return '<div class="draw-tools">' + tools.map(function (t) {
+    return '<button type="button" data-draw-tool="' + t[0] + '"' + (state.drawTool === t[0] ? ' class="on"' : "") + ">" + t[1] + "</button>";
+  }).join("") + "</div>";
+}
+function colorsHtml(colors, active, attr) {
+  return '<div class="palette">' + colors.map(function (c) {
+    return '<button type="button" ' + attr + '="' + c + '"' + (active === c ? ' class="on"' : "") +
+      ' style="--swatch: ' + c + '" title="' + c + '" aria-label="' + c + '"></button>';
+  }).join("") + "</div>";
+}
+function notesListHtml(limit) {
+  const list = state.annotations.slice().sort(function (a, b) { return b.frame - a.frame; });
+  const shown = limit ? list.slice(0, limit) : list;
+  if (!shown.length) return '<p class="empty">还没有保存的标注。</p>';
+  return '<div class="notelist">' + shown.map(function (a) {
+    return '<button type="button" class="notecard" data-note-jump="' + esc(a.id) + '">' +
+      '<span class="note-meta"><span>f' + a.frame + "</span></span>" +
+      '<span class="note-text">' + esc(a.text) + "</span></button>";
+  }).join("") + "</div>";
+}
+function renderDrawSide() {
+  const el = $("draw-body");
+  let html = toolsHtml();
+  html += '<div class="draw-options"><span class="small">颜色</span>' +
+    colorsHtml(["#00c8ff", "#3ddc84", "#ffd400", "#ff8a3d", "#e5484d", "#ff5ccf", "#ffffff", "#111111"], state.drawColor, "data-draw-color") + "</div>";
+  html += '<div class="draw-options">' +
+    '<label class="small">笔粗 <input id="draw-width" type="range" min="2" max="16" value="' + state.drawWidth + '"></label>' +
+    '<label class="small">字号 <input id="draw-font" type="number" min="10" max="72" value="' + state.drawFont + '"></label></div>';
+  html += '<div class="draw-options">' +
+    '<input id="draw-text-input" class="textline" value="' + esc(state.drawText) + '" aria-label="文字内容">' +
+    '<button type="button" class="mini-btn" data-draw-undo>撤销</button>' +
+    '<button type="button" class="mini-btn" data-draw-redo>重做</button>' +
+    '<button type="button" class="mini-btn" data-draw-clear>清空</button></div>';
+  html += '<label class="field">说明（保存后 AI 会读）<textarea id="note-text" class="note-input" rows="2" placeholder="哪里不对 / 应该是什么样">' + esc(state.noteText) + "</textarea></label>";
+  html += '<div class="row"><button type="button" class="primary-btn" data-save-note>保存标注</button>' +
+    '<span class="hint" style="margin:0">画和文字都会进入会话证据。</span></div>';
+  html += '<div style="margin-top:8px"><div class="smallline">已保存标注 <span class="grow"></span><span>' + state.annotations.length + " 条</span></div>" + notesListHtml(0) + "</div>";
+  el.innerHTML = html;
+}
+function wbScopeLabel(scope, frame) {
+  if (scope === "frame") return "帧 " + (frame == null ? state.frame : frame);
+  if (scope === "range") return "帧 8–14";
+  return "所有帧";
+}
+function renderWbRefs() {
+  const el = $("wb-body");
+  let html = '<div class="row"><button type="button" class="mini-btn" data-wb-open="frame">当前帧白板</button>' +
+    '<button type="button" class="mini-btn" data-wb-open="global">全局白板</button></div>';
+  if (!state.whiteboards.length) {
+    html += '<p class="empty">还没有白板。</p>';
+  } else {
+    html += '<div class="notelist">' + state.whiteboards.map(function (w) {
+      return '<button type="button" class="notecard" data-wb-item="' + esc(w.id) + '">' +
+        '<span class="note-meta"><span>' + esc(wbScopeLabel(w.scope, w.frame)) + "</span></span>" +
+        '<span class="note-text">' + esc(w.text || "（只有图形）") + "</span></button>";
+    }).join("") + "</div>";
+  }
+  html += '<label class="toggle"><input type="checkbox" id="diff-toggle"' + (state.showDiff ? " checked" : "") + "> 显示只读像素 diff（仅证据，不判定）</label>";
+  el.innerHTML = html;
+}
+
+function refresh() {
+  document.body.dataset.mode = state.mode;
+  updateReadout();
+  updateModeBar();
+  updateSelBox();
+  updateHud();
+  renderAllOutlines();
+  renderObjectSide();
+  renderDrawSide();
+  renderWbRefs();
+  updateDiff();
+  canvas.hidden = state.mode !== "draw";
+  redrawAnnotations();
+  renderTimeline();
+  if (state.popover) renderPopover();
+  if (state.detail) renderDetail();
+}
+
+function renderSnapshots() {
+  $("snapshots").innerHTML = SNAPS.map(function (s) {
+    return '<button type="button" class="snap" data-snap-frame="' + s.frame + '">' +
+      '<span class="snap-thumb"><img src="frame.png" alt=""></span>' +
+      '<span class="snap-num">FRAME ' + String(s.frame).padStart(4, "0") + "</span>" +
+      '<span class="snap-label">' + esc(s.label) + "</span></button>";
+  }).join("");
+}
+function renderTimeline() {
+  const rows = [];
+  TRACE.forEach(function (t) {
+    rows.push({
+      type: t.device,
+      frame: t.frame,
+      time: t.t,
+      detail: t.device + " " + t.action + (t.x != null ? " (" + t.x + "," + t.y + ")" : "") +
+        (t.oid ? " · 命中 " + displayName(BYID[t.oid]) : "") +
+        (t.event ? " · " + t.event : ""),
+      objectId: t.oid
+    });
+  });
+  rows.sort(function (a, b) { return a.frame - b.frame; });
+  $("timeline").querySelector("tbody").innerHTML = rows.map(function (r, i) {
+    return '<tr data-row-index="' + i + '">' +
+      '<td class="ttype">' + esc(r.type) + "</td>" +
+      '<td class="tframe">' + r.frame + "</td>" +
+      '<td class="mono">' + esc(r.time) + "</td>" +
+      '<td>' + esc(r.detail) + "</td></tr>";
+  }).join("");
+  $("timeline").querySelector("tbody")._rows = rows;
+}
+
+function setFrame(n) {
+  if (state.drawing) commitDrawing();
+  state.frame = clamp(Math.round(n), 1, APP.frames);
+  hidePopover();
+  hideHover();
+  refresh();
+}
+function stepFrame(dir) {
+  setFrame(state.frame + dir);
+}
+
+function selectObject(id) {
+  const o = BYID[id];
+  if (!o) return;
+  hidePopover();
+  state.selectedId = id;
+  const first = userBindings(o)[0];
+  const idx = first ? bindingsOf(o).indexOf(first) : -1;
+  state.selectedBindingKey = idx >= 0 ? bindingKey(o, idx) : null;
+  state.hoverId = null;
+  hoverBox.hidden = true;
+  refresh();
+}
+function openPopover(o, cx, cy) {
+  state.popover = { objectId: o.id, x: cx, y: cy };
+  renderPopover();
+}
+function popoverBindingHtml(o, b, idx) {
+  const key = bindingKey(o, idx);
+  const st = statusOf(b);
+  const cb = b.actual ? b.actual.cb : "未检测到回调";
+  const comments = (b.comments || []).map(function (c) {
+    return '<div class="pcomment">' + esc(c) + "</div>";
+  }).join("");
+  return '<div class="pbind">' +
+    '<div class="prow"><span class="mono ev">' + esc(b.event) + '</span><span class="arrow">→</span><span class="mono cb">' + esc(cb) + "</span>" +
+    statusBadge(st) + "</div>" +
+    '<label class="plabel">业务描述（给 AI）</label>' +
+    '<textarea class="pinput" data-expected="' + esc(key) + '" rows="2">' + esc(b.expected || "") + "</textarea>" +
+    '<label class="plabel">效果</label>' +
+    '<input class="pinput" data-effect="' + esc(key) + '" value="' + esc(b.effects || "") + '">' +
+    (comments ? '<div class="pcomments">' + comments + "</div>" : "") +
+    '<div class="padd"><input data-comment-input="' + esc(key) + '" placeholder="添加评论说明"><button type="button" class="mini-btn" data-comment-add="' + esc(key) + '">添加</button></div>' +
+    "</div>";
+}
+function renderPopover() {
+  if (!state.popover) return;
+  const o = BYID[state.popover.objectId];
+  if (!o) { hidePopover(); return; }
+  const bs = userBindings(o);
+  const internal = bindingsOf(o).filter(function (b) { return b.actual && b.actual.internal; }).length;
+  let html = '<div class="phead"><span class="cls ' + clsKey(o.klass) + '">' + clsAbbr(o.klass) + "</span><b>" +
+    (o.key ? '<span class="star">★</span> ' : "") + esc(displayName(o)) + "</b>" +
+    '<button type="button" class="icon-btn" data-open-detail="' + esc(o.id) + '" title="详情">⧉</button>' +
+    '<button type="button" class="icon-btn" data-pop-close title="关闭">×</button></div>' +
+    '<div class="ppath">' + esc(pathOf(o)) + " · " + esc(o.klass) + " · " + o.rect[2] + "×" + o.rect[3] +
+    (o.text ? " · “" + esc(o.text) + "”" : "") + "</div>";
+  if (!bs.length) {
+    html += '<div class="empty">这个对象没有用户绑定。</div>' +
+      '<div class="pactions"><button type="button" class="mini-btn" data-open-detail="' + esc(o.id) + '">详情</button></div>';
+  } else {
+    html += bs.map(function (b) {
+      return popoverBindingHtml(o, b, bindingsOf(o).indexOf(b));
+    }).join("");
+    if (internal) html += '<div class="alias-note">另有 ' + internal + " 个 LVGL 内部回调，见详情。</div>";
+  }
+  html += '<div class="pfoot">业务描述、效果和评论会进入会话证据；AI 按 path/event 回读 user/app/**/*.c。</div>';
+  popover.innerHTML = html;
+  popover.hidden = false;
+  const w = popover.offsetWidth || 378;
+  const h = Math.min(popover.offsetHeight || 320, window.innerHeight * 0.76);
+  let left = state.popover.x + 14;
+  let top = state.popover.y + 14;
+  if (left + w > window.innerWidth - 10) left = state.popover.x - w - 14;
+  if (top + h > window.innerHeight - 10) top = Math.max(10, state.popover.y - h - 14);
+  popover.style.left = Math.max(10, left) + "px";
+  popover.style.top = Math.max(10, top) + "px";
+}
+
+function detailBindingHtml(o, b, idx) {
+  const key = bindingKey(o, idx);
+  const st = statusOf(b);
+  const cb = b.actual ? b.actual.cb : "未检测到回调";
+  const sel = state.detail && state.detail.bindingKey === key;
+  const comments = (b.comments || []).map(function (c) {
+    return '<div class="pcomment">' + esc(c) + "</div>";
+  }).join("");
+  return '<div class="dcard' + (sel ? " sel" : "") + '">' +
+    '<div class="dhead"><span class="mono ev">' + esc(b.event) + '</span><span class="arrow">→</span><span class="mono cb">' + esc(cb) + "</span>" +
+    statusBadge(st) + "</div>" +
+    '<label class="field">业务描述（给 AI）<textarea data-expected="' + esc(key) + '" rows="2">' + esc(b.expected || "") + "</textarea></label>" +
+    '<label class="field">效果<input data-effect="' + esc(key) + '" value="' + esc(b.effects || "") + '"></label>' +
+    (comments ? '<div class="pcomments">' + comments + "</div>" : "") +
+    '<div class="padd"><input data-comment-input="' + esc(key) + '" placeholder="添加评论说明"><button type="button" class="mini-btn" data-comment-add="' + esc(key) + '">添加</button></div>' +
+    "</div>";
+}
+function renderDetail() {
+  if (!state.detail) return;
+  const o = BYID[state.detail.objectId];
+  if (!o) { closeDetail(); return; }
+  const bs = userBindings(o);
+  let html = '<div class="drawer-head"><div><span class="eyebrow">对象详情</span><h3>' +
+    (o.key ? '<span class="star">★</span> ' : "") + esc(displayName(o)) + '</h3></div><button type="button" class="icon-btn" data-close-detail title="关闭">×</button></div>' +
+    '<div class="path mono">' + esc(pathOf(o)) + "</div>" +
+    '<div class="drawer-meta">' + (bs.length ? statusBadge(statusOf(bs[0])) : "") +
+    '<span class="badge">' + esc(o.klass) + "</span>" +
+    '<span class="badge">' + o.rect[2] + "×" + o.rect[3] + "</span>" +
+    (o.text ? '<span class="badge">“' + esc(o.text) + '”</span>' : "") + "</div>" +
+    '<label class="field">业务背景（整屏，给 AI）<textarea data-business rows="2">' + esc(state.business) + "</textarea></label>";
+  if (!bs.length) {
+    html += '<div class="empty">这个对象没有用户绑定。</div>' +
+      '<div class="pactions"><button type="button" class="mini-btn" data-open-detail="' + esc(o.id) + '">详情</button></div>';
+  } else {
+    html += bs.map(function (b) { return detailBindingHtml(o, b, bindingsOf(o).indexOf(b)); }).join("");
+  }
+  html += '<div class="drawer-foot hint">业务描述、效果和评论会进入会话证据；AI 按 path/event 回读 C 代码。</div>';
+  $("detail-inner").innerHTML = html;
+}
+function openDetail(objectId, bindingKey) {
+  const o = BYID[objectId];
+  if (!o) return;
+  state.detail = { objectId: objectId, bindingKey: bindingKey || null };
+  hidePopover();
+  renderDetail();
+  drawer.hidden = false;
+  drawerBackdrop.hidden = false;
+}
+
+function addComment(key) {
+  const sel = bindingFromKey(key);
+  if (!sel) return;
+  const input = document.querySelector('[data-comment-input="' + key + '"]');
+  const text = input ? input.value.trim() : "";
+  if (!text) return;
+  sel.b.comments = sel.b.comments || [];
+  sel.b.comments.push(text);
+  const popScroll = popover.scrollTop;
+  const drawerScroll = drawer.scrollTop;
+  refresh();
+  popover.scrollTop = popScroll;
+  drawer.scrollTop = drawerScroll;
+}
+function pushUndo() {
+  state.undo.push(JSON.stringify(state.draftShapes));
+  state.redo = [];
+}
+function undoDraft() {
+  if (!state.undo.length) { toast("没有可撤销的笔画"); return; }
+  state.redo.push(JSON.stringify(state.draftShapes));
+  state.draftShapes = JSON.parse(state.undo.pop());
+  redrawAnnotations();
+}
+function redoDraft() {
+  if (!state.redo.length) { toast("没有可重做的笔画"); return; }
+  state.undo.push(JSON.stringify(state.draftShapes));
+  state.draftShapes = JSON.parse(state.redo.pop());
+  redrawAnnotations();
+}
+function clearDraft() {
+  pushUndo();
+  state.draftShapes = state.draftShapes.filter(function (s) { return s.frame !== state.frame; });
+  redrawAnnotations();
+  toast("已清空当前帧草稿；已保存标注仍保留");
+}
+function shapeFrom(tool, color, width, p) {
+  return { tool: tool, color: color, width: width, points: [[p.x, p.y]], frame: state.frame, text: state.drawText };
+}
+function drawShape(c, s) {
+  c.save();
+  c.strokeStyle = s.color;
+  c.fillStyle = s.color;
+  c.lineWidth = s.width;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  if (s.tool === "paint") {
+    if (s.points.length === 1) {
+      c.beginPath();
+      c.arc(s.points[0][0], s.points[0][1], s.width / 2, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.beginPath();
+      c.moveTo(s.points[0][0], s.points[0][1]);
+      for (let i = 1; i < s.points.length; i++) c.lineTo(s.points[i][0], s.points[i][1]);
+      c.stroke();
+    }
+  } else if (s.tool === "highlight") {
+    c.globalAlpha = 0.35;
+    c.lineWidth = s.width * 4;
+    c.beginPath();
+    c.moveTo(s.points[0][0], s.points[0][1]);
+    const end = s.points[s.points.length - 1];
+    c.lineTo(end[0], end[1]);
+    c.stroke();
+  } else if (s.tool === "line" || s.tool === "arrow") {
+    const a = s.points[0];
+    const b = s.points[s.points.length - 1];
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+    if (s.tool === "arrow") {
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const len = 10 + s.width * 2;
+      c.beginPath();
+      c.moveTo(b[0], b[1]);
+      c.lineTo(b[0] - len * Math.cos(ang - Math.PI / 6), b[1] - len * Math.sin(ang - Math.PI / 6));
+      c.moveTo(b[0], b[1]);
+      c.lineTo(b[0] - len * Math.cos(ang + Math.PI / 6), b[1] - len * Math.sin(ang + Math.PI / 6));
+      c.stroke();
+    }
+  } else if (s.tool === "rect") {
+    const a = s.points[0];
+    const b = s.points[s.points.length - 1];
+    c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  } else if (s.tool === "ellipse") {
+    const a = s.points[0];
+    const b = s.points[s.points.length - 1];
+    c.beginPath();
+    c.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, Math.PI * 2);
+    c.stroke();
+  } else if (s.tool === "text") {
+    c.font = (s.width || 16) + "px " + getComputedStyle(document.body).fontFamily;
+    c.fillText(s.text || "说明", s.points[0][0], s.points[0][1]);
+  }
+  c.restore();
+}
+function savedShapesForFrame(frame) {
+  const out = [];
+  state.annotations.forEach(function (a) {
+    if (a.frame === frame) a.shapes.forEach(function (s) { out.push(s); });
+  });
+  return out;
+}
+function redrawAnnotations() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const shapes = savedShapesForFrame(state.frame)
+    .concat(state.draftShapes.filter(function (s) { return s.frame === state.frame; }));
+  if (state.drawing) shapes.push(state.drawing);
+  shapes.forEach(function (s) { drawShape(ctx, s); });
+}
+function commitDrawing() {
+  if (!state.drawing) return;
+  if (state.drawing.tool === "paint" && state.drawing.points.length > 1) {
+    state.draftShapes.push(state.drawing);
+  } else if (state.drawing.tool !== "text" && state.drawing.points.length > 1) {
+    state.draftShapes.push(state.drawing);
+  }
+  state.drawing = null;
+  redrawAnnotations();
+}
+function bboxOfShapes(shapes) {
+  if (!shapes.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  shapes.forEach(function (s) {
+    if (s.tool === "text") {
+      const p = s.points[0];
+      minX = Math.min(minX, p[0]);
+      minY = Math.min(minY, p[1] - 18);
+      maxX = Math.max(maxX, p[0] + 90);
+      maxY = Math.max(maxY, p[1] + 6);
+      return;
+    }
+    s.points.forEach(function (p) {
+      minX = Math.min(minX, p[0]);
+      minY = Math.min(minY, p[1]);
+      maxX = Math.max(maxX, p[0]);
+      maxY = Math.max(maxY, p[1]);
+    });
+  });
+  return [Math.round(minX), Math.round(minY), Math.round(maxX - minX), Math.round(maxY - minY)];
+}
+function saveNote() {
+  const shapes = state.draftShapes.filter(function (s) { return s.frame === state.frame; });
+  const text = state.noteText.trim();
+  if (!shapes.length && !text) { toast("先画几笔或写一句说明"); return; }
+  const annotation = {
+    id: "a" + Date.now(),
+    frame: state.frame,
+    text: text || "（无文字，见画面标注）",
+    bbox: bboxOfShapes(shapes),
+    shapes: JSON.parse(JSON.stringify(shapes))
+  };
+  state.annotations.push(annotation);
+  state.draftShapes = state.draftShapes.filter(function (s) { return s.frame !== state.frame; });
+  state.noteText = "";
+  refresh();
+  toast("已保存标注");
+}
+function jumpNote(id) {
+  const a = state.annotations.find(function (x) { return x.id === id; });
+  if (!a) return;
+  state.frame = a.frame;
+  refresh();
+  toast("跳转到帧 " + a.frame + " 的标注");
+}
+
+const WB_TOOLS = [["paint", "画笔"], ["rect", "矩形"], ["ellipse", "椭圆"], ["arrow", "箭头"], ["line", "直线"], ["highlight", "高亮"], ["text", "文字"]];
+const WB_COLORS = ["#00c8ff", "#3ddc84", "#ffd400", "#ff8a3d", "#e5484d", "#ff5ccf", "#ffffff", "#111111"];
+function renderWbTools() {
+  const el = $("wb-tools");
+  let html = WB_TOOLS.map(function (t) {
+    return '<button type="button" data-wb-tool="' + t[0] + '"' + (state.wb.tool === t[0] ? ' class="on"' : "") + ">" + t[1] + "</button>";
+  }).join("");
+  html += '<span class="small">颜色</span>' + colorsHtml(WB_COLORS, state.wb.color, "data-wb-color");
+  html += '<input id="wb-text-input" class="textline" value="' + esc(state.wb.textLabel) + '" aria-label="白板文字内容">';
+  html += '<label class="small">笔粗 <input id="wb-size" type="range" min="2" max="16" value="' + state.wb.width + '"></label>';
+  html += '<label class="small">字号 <input id="wb-font" type="number" min="10" max="72" value="' + state.wb.font + '"></label>';
+  html += '<button type="button" data-wb-undo>撤销</button><button type="button" data-wb-redo>重做</button><button type="button" data-wb-clear>清空</button>';
+  el.innerHTML = html;
+}
+function updateWbScopeUi() {
+  document.querySelectorAll("[data-wb-scope]").forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-wb-scope") === state.wb.scope);
+  });
+  $("wb-scope-label").textContent = wbScopeLabel(state.wb.scope, state.frame);
+}
+function redrawWhiteboard() {
+  const c = $("wb-canvas").getContext("2d");
+  const w = $("wb-canvas").width;
+  const h = $("wb-canvas").height;
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, w, h);
+  state.wb.shapes.concat(state.wb.drawing ? [state.wb.drawing] : []).forEach(function (s) {
+    drawShape(c, s);
+  });
+}
+function openWhiteboard(scope, item) {
+  hidePopover();
+  state.wb.scope = scope || "frame";
+  state.wb.open = true;
+  state.wb.editId = item ? item.id : null;
+  if (!item) {
+    item = state.whiteboards.find(function (w) {
+      return w.scope === state.wb.scope && (state.wb.scope !== "frame" || w.frame === state.frame);
+    });
+  }
+  state.wb.shapes = item ? JSON.parse(JSON.stringify(item.shapes || [])) : [];
+  state.wb.text = item ? item.text : "";
+  state.wb.undo = [];
+  state.wb.redo = [];
+  state.wb.drawing = null;
+  $("wb-text").value = state.wb.text;
+  $("wb-status").textContent = item ? "正在编辑已保存的白板。" : "新白板；保存后会出现在右侧「白板与证据」。";
+  $("whiteboard-modal").hidden = false;
+  renderWbTools();
+  updateWbScopeUi();
+  redrawWhiteboard();
+}
+function closeWhiteboard() {
+  $("whiteboard-modal").hidden = true;
+  state.wb.open = false;
+  state.wb.drawing = null;
+}
+function saveWhiteboard() {
+  const text = $("wb-text").value.trim();
+  const shapes = state.wb.shapes;
+  if (!text && !shapes.length) { $("wb-status").textContent = "先画几笔或写一句说明。"; return; }
+  const existing = state.wb.editId ? state.whiteboards.find(function (w) { return w.id === state.wb.editId; }) : null;
+  const item = existing || { id: "w" + Date.now() };
+  item.scope = state.wb.scope;
+  item.frame = state.wb.scope === "frame" ? state.frame : null;
+  item.range = state.wb.scope === "range" ? [8, 14] : null;
+  item.text = text;
+  item.shapes = JSON.parse(JSON.stringify(shapes));
+  if (!existing) state.whiteboards.push(item);
+  state.wb.editId = item.id;
+  state.wb.text = text;
+  $("wb-status").textContent = "已保存。";
+  renderWbRefs();
+  toast("白板已保存");
+}
+
+stage.addEventListener("pointermove", function (e) {
+  if (state.mode !== "event") { hideHover(); return; }
+  const p = stagePoint(e);
+  const id = hitTest(p.x, p.y);
+  if (!id || id === APP.screen || id === state.selectedId) { hideHover(); return; }
+  const o = BYID[id];
+  state.hoverId = id;
+  hoverBox.hidden = false;
+  hoverBox.style.cssText = rectStyle(o.rect);
+  hoverBox.querySelector(".hover-tag").innerHTML =
+    esc(displayName(o)) + " · " + esc(o.klass) + '<small>' + esc(pathOf(o)) + "</small>";
+});
+stage.addEventListener("pointerleave", hideHover);
+stage.addEventListener("click", function (e) {
+  if (state.mode === "draw") return;
+  const p = stagePoint(e);
+  const id = hitTest(p.x, p.y);
+  if (!id) { hidePopover(); return; }
+  hideHover();
+  state.selectedId = id;
+  const o = BYID[id];
+  const first = userBindings(o)[0];
+  const idx = first ? bindingsOf(o).indexOf(first) : -1;
+  state.selectedBindingKey = idx >= 0 ? bindingKey(o, idx) : null;
+  refresh();
+  openPopover(o, e.clientX, e.clientY);
+});
+
+canvas.addEventListener("pointerdown", function (e) {
+  if (state.mode !== "draw") return;
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+  pushUndo();
+  const p = canvasPoint(e, canvas, APP.display[0], APP.display[1]);
+  if (state.drawTool === "text") {
+    state.draftShapes.push({ tool: "text", color: state.drawColor, width: state.drawFont, text: state.drawText, frame: state.frame, points: [[p.x, p.y]] });
+    redrawAnnotations();
+    return;
+  }
+  state.drawing = shapeFrom(state.drawTool, state.drawColor, state.drawWidth, p);
+  redrawAnnotations();
+});
+canvas.addEventListener("pointermove", function (e) {
+  if (!state.drawing) return;
+  const p = canvasPoint(e, canvas, APP.display[0], APP.display[1]);
+  if (state.drawing.tool === "paint") {
+    state.drawing.points.push([p.x, p.y]);
+  } else {
+    state.drawing.points[1] = [p.x, p.y];
+  }
+  redrawAnnotations();
+});
+canvas.addEventListener("pointerup", function () { commitDrawing(); });
+canvas.addEventListener("pointercancel", function () { state.drawing = null; redrawAnnotations(); });
+
+const wbCanvas = $("wb-canvas");
+wbCanvas.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  try { wbCanvas.setPointerCapture(e.pointerId); } catch (err) { }
+  state.wb.undo.push(JSON.stringify(state.wb.shapes));
+  state.wb.redo = [];
+  const p = canvasPoint(e, wbCanvas, wbCanvas.width, wbCanvas.height);
+  if (state.wb.tool === "text") {
+    state.wb.shapes.push({ tool: "text", color: state.wb.color, width: state.wb.font, points: [[p.x, p.y]], text: state.wb.textLabel || "说明" });
+    redrawWhiteboard();
+    return;
+  }
+  state.wb.drawing = { tool: state.wb.tool, color: state.wb.color, width: state.wb.width, points: [[p.x, p.y]], text: "" };
+  redrawWhiteboard();
+});
+wbCanvas.addEventListener("pointermove", function (e) {
+  if (!state.wb.drawing) return;
+  const p = canvasPoint(e, wbCanvas, wbCanvas.width, wbCanvas.height);
+  if (state.wb.drawing.tool === "paint") {
+    state.wb.drawing.points.push([p.x, p.y]);
+  } else {
+    state.wb.drawing.points[1] = [p.x, p.y];
+  }
+  redrawWhiteboard();
+});
+wbCanvas.addEventListener("pointerup", function () {
+  const d = state.wb.drawing;
+  if (!d) return;
+  if (d.points.length > 1) state.wb.shapes.push(d);
+  state.wb.drawing = null;
+  redrawWhiteboard();
+});
+wbCanvas.addEventListener("pointercancel", function () {
+  state.wb.drawing = null;
+  redrawWhiteboard();
+});
+
+document.addEventListener("click", function (e) {
+  const t = e.target;
+  if (t.closest("[data-pop-close]")) { hidePopover(); return; }
+  if (t.closest("[data-close-detail]")) { closeDetail(); return; }
+  if (t.closest("[data-close-modal]")) {
+    const modal = t.closest(".modal");
+    if (modal) modal.hidden = true;
+    if (modal && modal.id === "whiteboard-modal") state.wb.open = false;
+    return;
+  }
+  if (t.classList && t.classList.contains("modal")) {
+    t.hidden = true;
+    if (t.id === "whiteboard-modal") state.wb.open = false;
+    return;
+  }
+  if (t.closest("#drawer-backdrop")) { closeDetail(); return; }
+  if (t.closest("[data-mode-btn]")) { setMode(t.closest("[data-mode-btn]").getAttribute("data-mode-btn")); return; }
+  if (t.closest("[data-help]")) { $("help-modal").hidden = false; return; }
+  if (t.closest("[data-comment-add]")) { addComment(t.closest("[data-comment-add]").getAttribute("data-comment-add")); return; }
+  if (t.closest("[data-open-detail]")) {
+    const id = t.closest("[data-open-detail]").getAttribute("data-open-detail");
+    openDetail(id, state.selectedBindingKey);
+    return;
+  }
+  if (t.closest("[data-select]")) { selectObject(t.closest("[data-select]").getAttribute("data-select")); return; }
+  const eventRow = t.closest("[data-event-row]");
+  if (eventRow) {
+    const key = eventRow.getAttribute("data-event-row");
+    const sel = bindingFromKey(key);
+    if (sel) {
+      state.selectedId = sel.o.id;
+      state.selectedBindingKey = key;
+      refresh();
+      openDetail(sel.o.id, key);
+    }
+    return;
+  }
+  if (t.closest("[data-toggle-all]")) { state.showAll = t.checked; refresh(); return; }
+  if (t.closest("[data-snap-frame]")) { setFrame(Number(t.closest("[data-snap-frame]").getAttribute("data-snap-frame"))); return; }
+  if (t.closest("[data-note-jump]")) { jumpNote(t.closest("[data-note-jump]").getAttribute("data-note-jump")); return; }
+  if (t.closest("[data-wb-open]")) { openWhiteboard(t.closest("[data-wb-open]").getAttribute("data-wb-open")); return; }
+  if (t.closest("[data-wb-item]")) {
+    const id = t.closest("[data-wb-item]").getAttribute("data-wb-item");
+    const item = state.whiteboards.find(function (w) { return w.id === id; });
+    if (item) openWhiteboard(item.scope, item);
+    return;
+  }
+  if (t.closest("[data-wb-scope]")) {
+    state.wb.scope = t.closest("[data-wb-scope]").getAttribute("data-wb-scope");
+    updateWbScopeUi();
+    return;
+  }
+  if (t.closest("[data-wb-tool]")) {
+    state.wb.tool = t.closest("[data-wb-tool]").getAttribute("data-wb-tool");
+    renderWbTools();
+    return;
+  }
+  if (t.closest("[data-wb-color]")) {
+    state.wb.color = t.closest("[data-wb-color]").getAttribute("data-wb-color");
+    renderWbTools();
+    return;
+  }
+  if (t.closest("[data-wb-undo]")) {
+    if (!state.wb.undo.length) return;
+    state.wb.redo.push(JSON.stringify(state.wb.shapes));
+    state.wb.shapes = JSON.parse(state.wb.undo.pop());
+    redrawWhiteboard();
+    return;
+  }
+  if (t.closest("[data-wb-redo]")) {
+    if (!state.wb.redo.length) return;
+    state.wb.undo.push(JSON.stringify(state.wb.shapes));
+    state.wb.shapes = JSON.parse(state.wb.redo.pop());
+    redrawWhiteboard();
+    return;
+  }
+  if (t.closest("[data-wb-clear]")) {
+    state.wb.undo.push(JSON.stringify(state.wb.shapes));
+    state.wb.shapes = [];
+    redrawWhiteboard();
+    return;
+  }
+  if (t.closest("[data-wb-save]")) { saveWhiteboard(); return; }
+  if (t.closest("[data-draw-tool]")) { state.drawTool = t.closest("[data-draw-tool]").getAttribute("data-draw-tool"); refresh(); return; }
+  if (t.closest("[data-draw-color]")) { state.drawColor = t.closest("[data-draw-color]").getAttribute("data-draw-color"); refresh(); return; }
+  if (t.closest("[data-draw-undo]")) { undoDraft(); return; }
+  if (t.closest("[data-draw-redo]")) { redoDraft(); return; }
+  if (t.closest("[data-draw-clear]")) { clearDraft(); return; }
+  if (t.closest("[data-save-note]")) { saveNote(); return; }
+  if (t.closest("[data-toast]")) { toast(t.closest("[data-toast]").getAttribute("data-toast")); return; }
+  if (t.closest("#frame-prev")) { stepFrame(-1); return; }
+  if (t.closest("#frame-next")) { stepFrame(1); return; }
+  if (t.closest("#timeline tbody tr")) {
+    const tr = t.closest("tr");
+    const rows = $("timeline").querySelector("tbody")._rows || [];
+    const row = rows[Number(tr.getAttribute("data-row-index"))];
+    if (!row) return;
+    if (state.mode === "event" && row.objectId) {
+      hidePopover();
+      state.frame = row.frame;
+      state.selectedId = row.objectId;
+      refresh();
+      toast("已选中 " + displayName(BYID[row.objectId]) + " · 帧 " + row.frame);
+    } else {
+      setFrame(row.frame);
+    }
+    return;
+  }
+  if (!t.closest("#popover") && !t.closest("#stage")) hidePopover();
+});
+
+document.addEventListener("input", function (e) {
+  const t = e.target;
+  if (t.matches("[data-expected]")) {
+    const sel = bindingFromKey(t.getAttribute("data-expected"));
+    if (sel) sel.b.expected = t.value;
+    return;
+  }
+  if (t.matches("[data-effect]")) {
+    const sel = bindingFromKey(t.getAttribute("data-effect"));
+    if (sel) sel.b.effects = t.value;
+    return;
+  }
+  if (t.matches("[data-business]")) { state.business = t.value; return; }
+  if (t.id === "note-text") { state.noteText = t.value; return; }
+  if (t.id === "draw-text-input") { state.drawText = t.value; return; }
+  if (t.id === "draw-width") { state.drawWidth = Number(t.value); return; }
+  if (t.id === "draw-font") { state.drawFont = Number(t.value); return; }
+  if (t.id === "wb-size") { state.wb.width = Number(t.value); return; }
+  if (t.id === "wb-font") { state.wb.font = Number(t.value); return; }
+  if (t.id === "wb-text-input") { state.wb.textLabel = t.value; return; }
+  if (t.id === "wb-text") { state.wb.text = t.value; return; }
+  if (t.id === "frame-slider") { setFrame(Number(t.value)); return; }
+});
+document.addEventListener("change", function (e) {
+  const t = e.target;
+  if (t.matches("[data-toggle-all]")) { state.showAll = t.checked; refresh(); return; }
+  if (t.id === "diff-toggle") { state.showDiff = t.checked; updateDiff(); return; }
+  if (t.matches("[data-toast]")) { toast(t.getAttribute("data-toast")); return; }
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    if (!$("whiteboard-modal").hidden) { closeWhiteboard(); return; }
+    if (!$("help-modal").hidden) { $("help-modal").hidden = true; return; }
+    if (!drawer.hidden) { closeDetail(); return; }
+    if (!popover.hidden) { hidePopover(); return; }
+    return;
+  }
+  const tag = (e.target.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target.isContentEditable) {
+    if (e.target.matches("[data-comment-input]") && e.key === "Enter") {
+      e.preventDefault();
+      addComment(e.target.getAttribute("data-comment-input"));
+    }
+    return;
+  }
+  if (!$("whiteboard-modal").hidden) {
+    if (e.key === "w" || e.key === "W") closeWhiteboard();
+    return;
+  }
+  if (!$("help-modal").hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (state.mode === "draw") undoDraft();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+    e.preventDefault();
+    if (state.mode === "draw") redoDraft();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Tab") {
+    e.preventDefault();
+    toggleMode();
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "w") {
+    if (!$("whiteboard-modal").hidden) closeWhiteboard();
+    else openWhiteboard(state.mode === "draw" ? "frame" : "global");
+    return;
+  }
+  if (e.key === "?") { $("help-modal").hidden = false; return; }
+  if (e.key === "[" || e.key === "ArrowLeft") { e.preventDefault(); stepFrame(-1); return; }
+  if (e.key === "]" || e.key === "ArrowRight") { e.preventDefault(); stepFrame(1); return; }
+});
+
+renderSnapshots();
+renderTimeline();
+refresh();
+</script>
+</body>
+</html>
