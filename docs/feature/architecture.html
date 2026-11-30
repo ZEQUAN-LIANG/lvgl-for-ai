@@ -5,11 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>LVGL Verify Loop · 架构与环境证据</title>
-<meta name="description" content="LVGL Verify Loop 的架构说明：真实 headless LVGL 宿主、场景回放、会话证据与检视台；用一次 55 帧真实会话逐层解剖。">
+<meta name="description" content="LVGL Verify Loop 的架构说明：真实 headless LVGL 宿主、模块数据流、输入事件、虚拟时钟、场景回放、会话证据与检视台；用一次 55 帧真实会话逐层解剖。">
 <link rel="stylesheet" href="architecture.css">
 </head>
 <body>
 <div class="paper-noise" aria-hidden="true"></div>
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="dg-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" class="dg-arrow"/></marker>
+    <marker id="dg-arrow-strong" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" class="dg-arrow-strong"/></marker>
+    <marker id="dg-arrow-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" class="dg-arrow-bad"/></marker>
+  </defs>
+</svg>
 
 <header class="masthead">
   <a class="brand" href="#top" aria-label="回到页首">
@@ -79,6 +86,119 @@
       <h2 id="stack-title">三个人，各说各话；一条协议让它们闭嘴。</h2>
       <p class="chapter-deck">人只写 <span class="mono">user/app/**/*.c</span>；Python 负责调度、读数、生成网页；C engine 独占 LVGL 与录帧。三层之间只有一个入口：stdin/stdout 上的行协议，每条命令和回执共享同一个 <span class="mono">seq</span>。没有第二套客户端，没有第二份真源。</p>
     </header>
+
+    <figure class="board" aria-labelledby="overview-figcap">
+      <div class="board-head">
+        <span class="board-k">图 00</span>
+        <span class="board-t">总架构：一份真源，一次会话，一条协议，一份证据</span>
+        <span class="board-meta mono">运行 · 构建 · 设备边界</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1200 950" role="img" aria-labelledby="overview-title">
+          <title id="overview-title">LVGL Verify Loop 总架构：真源与输入、Python 控制层、行协议、C engine、LVGL、会话证据、读者与设备导出边界</title>
+          <text class="dg-mono-dim" x="40" y="26">人写标准并验收；工具只给环境与证据，不输出 pass / fail。</text>
+
+          <rect class="dg-box" x="40" y="50" width="280" height="70"/>
+          <text class="dg-mono-bright" x="58" y="76">user/app/**/*.c</text>
+          <text class="dg-sub" x="58" y="98">唯一真源 · void &lt;name&gt;_create</text>
+          <rect class="dg-box" x="360" y="50" width="280" height="70"/>
+          <text class="dg-mono" x="378" y="76">user/scenarios/*.json</text>
+          <text class="dg-sub" x="378" y="98">输入步骤与证据锚点</text>
+          <rect class="dg-box" x="680" y="50" width="280" height="70"/>
+          <text class="dg-mono" x="698" y="76">user/bindings/&lt;app&gt;.json</text>
+          <text class="dg-sub" x="698" y="98">业务描述 · 效果 · 评论</text>
+          <rect class="dg-box" x="1000" y="50" width="160" height="70" stroke-dasharray="4 4"/>
+          <text class="dg-label" x="1080" y="75" text-anchor="middle">人 / AI</text>
+          <text class="dg-sub" x="1080" y="95" text-anchor="middle">写标准 · 读证据</text>
+          <text class="dg-mono-dim" x="1080" y="110" text-anchor="middle">工具不判定</text>
+
+          <rect class="dg-box" x="40" y="200" width="290" height="66"/>
+          <text class="dg-mono" x="58" y="225">appmgr discovery</text>
+          <text class="dg-mono-dim" x="58" y="245">→ user/app/app_registry.inc</text>
+          <text class="dg-mono-dim" x="58" y="260">目录发现，不维护中心表</text>
+          <rect class="dg-box-accent" x="40" y="292" width="290" height="54"/>
+          <text class="dg-mono-bright" x="58" y="315">BuildPlan</text>
+          <text class="dg-mono-dim" x="58" y="335">auto / source / prebuilt · build.log</text>
+          <rect class="dg-box" x="40" y="372" width="290" height="54"/>
+          <text class="dg-mono" x="58" y="395">GCC · CMake 3.20+ · Ninja</text>
+          <text class="dg-mono-dim" x="58" y="415">或 dist/lvgl/&lt;v&gt; 宿主 SDK</text>
+          <rect class="dg-box-accent" x="40" y="600" width="290" height="60"/>
+          <text class="dg-mono-bright" x="58" y="625">lvgl_engine.exe</text>
+          <text class="dg-mono-dim" x="58" y="645">build/lvgl/&lt;v&gt;/</text>
+
+          <line class="dg-flow" x1="180" y1="120" x2="180" y2="200" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="185" y1="266" x2="185" y2="292" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="185" y1="346" x2="185" y2="372" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="185" y1="426" x2="185" y2="600" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="195" y="520">构建</text>
+
+          <rect class="dg-zone" x="360" y="190" width="800" height="250"/>
+          <text class="dg-mono-dim" x="770" y="210">Python 控制层 · console/</text>
+          <rect class="dg-box" x="385" y="222" width="350" height="54"/>
+          <text class="dg-mono" x="400" y="244">entrypoints/</text>
+          <text class="dg-mono-dim" x="400" y="264">cli · serve · session_report</text>
+          <rect class="dg-box" x="385" y="290" width="350" height="54"/>
+          <text class="dg-mono" x="400" y="312">Runtime + engine_link</text>
+          <text class="dg-mono-dim" x="400" y="332">一个 engine 进程 = 一次会话</text>
+          <rect class="dg-box" x="385" y="358" width="350" height="54"/>
+          <text class="dg-mono" x="400" y="380">web/</text>
+          <text class="dg-mono-dim" x="400" y="400">live 走 Runtime；replay 走 Recording</text>
+          <rect class="dg-box-accent" x="770" y="222" width="365" height="54"/>
+          <text class="dg-mono-bright" x="785" y="244">session_index / Recording</text>
+          <text class="dg-mono-dim" x="785" y="264">只读索引 → CLI / 报告 / 网页 / AI</text>
+          <rect class="dg-box" x="770" y="290" width="365" height="54"/>
+          <text class="dg-mono" x="785" y="312">session_report · crop / compare</text>
+          <text class="dg-mono-dim" x="785" y="332">只读证据的子命令</text>
+          <rect class="dg-box" x="770" y="358" width="365" height="54"/>
+          <text class="dg-mono" x="785" y="380">标注与绑定</text>
+          <text class="dg-mono-dim" x="785" y="400">annotations · whiteboards · bindings</text>
+
+          <line class="dg-flow" x1="500" y1="120" x2="500" y2="222" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="560" y1="276" x2="560" y2="290" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="950" y1="276" x2="950" y2="290" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="758" y="444">命令 / 回执</text>
+
+          <rect class="dg-box-accent" x="360" y="470" width="800" height="64"/>
+          <text class="dg-mono-bright" x="380" y="494">stdin / stdout 行协议 · 命令与回执共享 seq</text>
+          <text class="dg-mono-dim" x="380" y="516">ready · pointer · key · encoder · tick · wait · mark · snapshot · quit</text>
+
+          <rect class="dg-box-accent" x="360" y="590" width="560" height="130"/>
+          <text class="dg-mono-bright" x="380" y="616">engine · lvgl_engine.exe</text>
+          <text class="dg-mono-dim" x="380" y="638">core/ · protocol · session · timeline</text>
+          <text class="dg-mono-dim" x="380" y="656">render/ · capture · objects · png_writer</text>
+          <text class="dg-mono-dim" x="380" y="674">adapter/ · adapter_9x.c / adapter_8x.c</text>
+          <text class="dg-mono-dim" x="380" y="692">只有 adapter 能 #include LVGL</text>
+
+          <rect class="dg-box" x="940" y="590" width="220" height="130"/>
+          <text class="dg-mono" x="960" y="616">LVGL 9.6 … 8.3</text>
+          <text class="dg-mono-dim" x="960" y="638">engine/lvgl/&lt;v&gt;</text>
+          <text class="dg-mono-dim" x="960" y="656">dist/lvgl/&lt;v&gt; · 宿主 SDK</text>
+          <text class="dg-mono-dim" x="960" y="678">一个 adapter，六个版本</text>
+          <text class="dg-mono-dim" x="960" y="696">跨版本只比事件语义</text>
+
+          <text class="dg-mono-dim" x="650" y="748">写证据</text>
+          <rect class="dg-box" x="360" y="760" width="800" height="104"/>
+          <text class="dg-mono-bright" x="380" y="784">user/sessions/&lt;id&gt;/</text>
+          <text class="dg-mono-dim" x="380" y="804">manifest · timeline · frames · objects</text>
+          <text class="dg-mono-dim" x="380" y="822">frame_diffs · engine.log · build.log</text>
+          <text class="dg-mono-dim" x="380" y="840">annotations · whiteboards · bindings</text>
+          <text class="dg-mono-dim" x="380" y="858">读者：CLI --json · 报告 · web 回放 · AI（经 session_index / Recording）</text>
+
+          <path class="dg-flow" d="M735 317 H752 V470" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="640" y1="534" x2="640" y2="590" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="330" y1="630" x2="360" y2="630" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="920" y1="655" x2="940" y2="655" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="640" y1="720" x2="640" y2="760" marker-end="url(#dg-arrow)"/>
+          <path class="dg-dash" d="M1160 805 H1175 V249 H1135" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="1188" y="520" text-anchor="middle" transform="rotate(-90 1188 520)">只读回程 · session_index</text>
+
+          <rect class="dg-box" x="40" y="878" width="1120" height="50" stroke-dasharray="4 4"/>
+          <text class="dg-mono" x="60" y="898">设备导出边界</text>
+          <text class="dg-mono-dim" x="60" y="916">SiFli 按 9.4 导出到 chip-adapt/exports/&lt;app&gt;/ · ESP32-C6 只在开发树 · 发布包只带 intro</text>
+        </svg>
+      </div>
+      <figcaption id="overview-figcap">一张图看完整条链：真源与场景进入 Python 控制层，构建产出 <span class="mono">lvgl_engine.exe</span>，engine 通过唯一的一条行协议接收输入并写会话证据；读者只经 <span class="mono">session_index</span> / <span class="mono">Recording</span> 读回。构建方式与设备导出是两侧边界，不进入运行协议。</figcaption>
+    </figure>
 
     <figure class="stack-map" aria-labelledby="stack-figcap">
       <div class="stack-layer" data-layer="human">
@@ -155,6 +275,105 @@
       </div>
       <figcaption id="stack-figcap">总图按「谁拥有真源」分层，不按目录分层。<span class="mono">user/app/**/*.c</span> 编译进 engine；Python 不参与渲染；LVGL 只被 adapter 看见。</figcaption>
     </figure>
+
+    <figure class="board" aria-labelledby="modules-figcap">
+      <div class="board-head">
+        <span class="board-k">图 01-A</span>
+        <span class="board-t">仓库里的模块与数据流：从 <span class="mono">user/app</span> 到会话证据</span>
+        <span class="board-meta mono">一条协议 · 一份真源 · 一份证据</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 440" role="img" aria-labelledby="modules-title">
+          <title id="modules-title">LVGL Verify Loop 仓库中用户源码、Python 控制层、C engine、LVGL 与会话证据之间的数据流</title>
+          <text class="dg-mono-dim" x="24" y="26">输入与真源</text>
+          <text class="dg-mono-dim" x="280" y="26">Python · console/</text>
+          <text class="dg-mono-dim" x="560" y="26">C engine</text>
+          <text class="dg-mono-dim" x="820" y="26">LVGL 与证据</text>
+
+          <rect class="dg-box" x="24" y="44" width="200" height="58"/>
+          <text class="dg-mono-bright" x="38" y="68">user/app/**/*.c</text>
+          <text class="dg-sub" x="38" y="88">唯一真源 · void &lt;name&gt;_create</text>
+
+          <rect class="dg-box" x="24" y="124" width="200" height="58"/>
+          <text class="dg-mono" x="38" y="148">user/scenarios/*.json</text>
+          <text class="dg-sub" x="38" y="168">输入步骤与证据锚点</text>
+
+          <rect class="dg-box" x="24" y="204" width="200" height="58"/>
+          <text class="dg-mono" x="38" y="228">user/bindings/&lt;app&gt;.json</text>
+          <text class="dg-sub" x="38" y="248">业务描述 · 效果 · 评论</text>
+
+          <rect class="dg-box" x="24" y="284" width="200" height="58"/>
+          <text class="dg-mono" x="38" y="308">scripts/</text>
+          <text class="dg-mono-dim" x="38" y="326">install_version · export_sdk</text>
+          <text class="dg-mono-dim" x="38" y="340">release · verify</text>
+
+          <rect class="dg-box" x="280" y="44" width="240" height="58"/>
+          <text class="dg-mono" x="294" y="68">appmgr discovery</text>
+          <text class="dg-sub" x="294" y="88">→ user/app/app_registry.inc</text>
+
+          <rect class="dg-box" x="280" y="124" width="240" height="58"/>
+          <text class="dg-mono" x="294" y="148">Runtime + engine_link</text>
+          <text class="dg-sub" x="294" y="168">一个 engine 进程 = 一次会话</text>
+
+          <rect class="dg-box" x="280" y="204" width="240" height="58"/>
+          <text class="dg-mono" x="294" y="228">BuildPlan</text>
+          <text class="dg-sub" x="294" y="248">auto / source / prebuilt</text>
+
+          <rect class="dg-box" x="280" y="284" width="240" height="58"/>
+          <text class="dg-mono" x="294" y="308">control/evidence.py</text>
+          <text class="dg-sub" x="294" y="328">session_index · 只读索引</text>
+
+          <rect class="dg-box-accent" x="560" y="44" width="220" height="58"/>
+          <text class="dg-mono-bright" x="574" y="68">lvgl_engine.exe</text>
+          <text class="dg-sub" x="574" y="88">build/lvgl/&lt;v&gt;/</text>
+
+          <rect class="dg-box" x="560" y="124" width="220" height="58"/>
+          <text class="dg-mono" x="574" y="144">core/</text>
+          <text class="dg-mono-dim" x="574" y="160">main · protocol</text>
+          <text class="dg-mono-dim" x="574" y="174">session · timeline</text>
+
+          <rect class="dg-box" x="560" y="204" width="220" height="58"/>
+          <text class="dg-mono" x="574" y="224">render/</text>
+          <text class="dg-mono-dim" x="574" y="240">capture · frame_*</text>
+          <text class="dg-mono-dim" x="574" y="254">objects · png_writer</text>
+
+          <rect class="dg-box" x="560" y="284" width="220" height="58"/>
+          <text class="dg-mono" x="574" y="308">adapter/</text>
+          <text class="dg-mono-dim" x="574" y="326">adapter_9x.c / adapter_8x.c</text>
+          <text class="dg-mono-dim" x="574" y="340">adapter.h · lv_conf.h</text>
+
+          <rect class="dg-box-accent" x="820" y="44" width="156" height="58"/>
+          <text class="dg-mono-bright" x="834" y="68">LVGL 9.6 … 8.3</text>
+          <text class="dg-mono-dim" x="834" y="88">源码 / 宿主 SDK</text>
+
+          <rect class="dg-box-accent" x="820" y="124" width="156" height="58"/>
+          <text class="dg-mono-bright" x="834" y="148">user/sessions/</text>
+          <text class="dg-mono-dim" x="834" y="168">&lt;id&gt;/ · 会话证据</text>
+
+          <rect class="dg-box" x="820" y="204" width="156" height="58"/>
+          <text class="dg-mono" x="834" y="228">读者</text>
+          <text class="dg-mono-dim" x="834" y="248">CLI · 报告 · 网页</text>
+
+          <line class="dg-flow" x1="224" y1="73" x2="280" y2="73" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="400" y1="102" x2="400" y2="204" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M520 233 H540 V73 H560" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="224" y1="153" x2="280" y2="153" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M520 153 H548 V73 H560" marker-start="url(#dg-arrow)" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="670" y1="102" x2="670" y2="124" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="670" y1="182" x2="670" y2="204" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="670" y1="262" x2="670" y2="284" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M780 313 H790 V73 H820" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M780 233 H800 V153 H820" marker-end="url(#dg-arrow)"/>
+
+          <path class="dg-dash" d="M820 153 H800 V368 H420 V342" marker-end="url(#dg-arrow)"/>
+          <path class="dg-dash" d="M380 342 V388 H880 V262" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="610" y="362" text-anchor="middle">读回</text>
+          <text class="dg-mono-dim" x="640" y="382" text-anchor="middle">session_index / Recording</text>
+          <text class="dg-mono-dim" x="24" y="420">构建产物与发布包由 scripts 维护；应用由目录发现并生成 app_registry.inc，没有中心注册表。</text>
+        </svg>
+      </div>
+      <figcaption id="modules-figcap">实线是主数据流：源码与场景进入 Python，构建产出 engine，engine 经 adapter 接触 LVGL，运行后写会话证据。虚线是只读回程：<span class="mono">session_index</span> 与 <span class="mono">Recording</span> 把同一份证据交给 CLI、报告与网页；没有第二条读取通道。</figcaption>
+    </figure>
   </section>
 
   <!-- 03 · 回环：一次运行的 11 步 -->
@@ -208,6 +427,138 @@
         </div>
       </div>
     </div>
+
+    <figure class="board" aria-labelledby="seq-figcap">
+      <div class="board-head">
+        <span class="board-k">图 02-A</span>
+        <span class="board-t">一次点击的往返：命令、回执与下一帧</span>
+        <span class="board-meta mono">seq 516 / 519 · 第 31 → 32 帧</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 440" role="img" aria-labelledby="seq-title">
+          <title id="seq-title">一次点击从场景进入 Runtime、engine 与 LVGL，再写成第 32 帧证据的时序</title>
+          <text class="dg-mono-dim" x="377" y="70" text-anchor="middle">stdin / stdout 行协议 · 命令与回执共享 seq</text>
+          <rect class="dg-box" x="20" y="14" width="130" height="38"/>
+          <text class="dg-label" x="85" y="33" text-anchor="middle">场景</text>
+          <text class="dg-mono-dim" x="85" y="46" text-anchor="middle">click 步骤</text>
+          <rect class="dg-box" x="205" y="14" width="130" height="38"/>
+          <text class="dg-label" x="270" y="33" text-anchor="middle">Runtime</text>
+          <text class="dg-mono-dim" x="270" y="46" text-anchor="middle">CLI / web / 报告</text>
+          <rect class="dg-box-accent" x="425" y="14" width="120" height="38"/>
+          <text class="dg-label" x="485" y="33" text-anchor="middle">engine</text>
+          <text class="dg-mono-dim" x="485" y="46" text-anchor="middle">lvgl_engine.exe</text>
+          <rect class="dg-box" x="620" y="14" width="110" height="38"/>
+          <text class="dg-label" x="675" y="33" text-anchor="middle">LVGL</text>
+          <text class="dg-mono-dim" x="675" y="46" text-anchor="middle">虚拟输入</text>
+          <rect class="dg-box" x="825" y="14" width="140" height="38"/>
+          <text class="dg-label" x="895" y="33" text-anchor="middle">会话目录</text>
+          <text class="dg-mono-dim" x="895" y="46" text-anchor="middle">user/sessions/…</text>
+          <line class="dg-guide" x1="85" y1="54" x2="85" y2="414"/>
+          <line class="dg-guide" x1="270" y1="54" x2="270" y2="414"/>
+          <line class="dg-guide" x1="485" y1="54" x2="485" y2="414"/>
+          <line class="dg-guide" x1="675" y1="54" x2="675" y2="414"/>
+          <line class="dg-guide" x1="895" y1="54" x2="895" y2="414"/>
+
+          <line class="dg-flow" x1="85" y1="96" x2="270" y2="96" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="177" y="89" text-anchor="middle">click(502, 534)</text>
+
+          <line class="dg-flow" x1="270" y1="132" x2="485" y2="132" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="377" y="125" text-anchor="middle">516 pointer down 502 534</text>
+
+          <line class="dg-flow" x1="485" y1="168" x2="675" y2="168" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="580" y="161" text-anchor="middle">read_cb 分发按下</text>
+
+          <line class="dg-dash" x1="675" y1="204" x2="485" y2="204" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="580" y="197" text-anchor="middle">hit · brew_button（命中测试）</text>
+
+          <line class="dg-dash" x1="485" y1="246" x2="270" y2="246" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="377" y="228" text-anchor="middle">{"seq":516,"ok":true,</text>
+          <text class="dg-mono" x="377" y="240" text-anchor="middle">"frames":55,"hit":"brew_button"}</text>
+
+          <line class="dg-flow" x1="270" y1="284" x2="485" y2="284" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="377" y="277" text-anchor="middle">519 pointer up 502 534</text>
+
+          <line class="dg-flow" x1="485" y1="318" x2="675" y2="318" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="580" y="311" text-anchor="middle">wait 16 ms · tick</text>
+
+          <line class="dg-dash" x1="675" y1="344" x2="485" y2="344" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="580" y="337" text-anchor="middle">lv_refr_now 完成</text>
+
+          <line class="dg-flow" x1="485" y1="372" x2="895" y2="372" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="690" y="365" text-anchor="middle">frame 32 · PNG ＋ timeline ＋ diff ＋ objects</text>
+
+          <line class="dg-dash" x1="895" y1="404" x2="270" y2="404" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono" x="580" y="397" text-anchor="middle">stop 后：session_index / Recording 读回</text>
+        </svg>
+      </div>
+      <figcaption id="seq-figcap">样本里 pointer down 在 14 698 ms、up 在 14 747 ms；16 ms 的 wait 推进出第 32 帧。实线是命令，虚线是回执或读取；Runtime 与 engine 之间没有第二套通道。回执永远带 <span class="mono">frames</span>、<span class="mono">t_ms</span>、<span class="mono">truncated</span>，错误带 <span class="mono">code</span> 与 <span class="mono">message</span>。</figcaption>
+    </figure>
+
+    <figure class="board" aria-labelledby="input-figcap">
+      <div class="board-head">
+        <span class="board-k">图 02-B</span>
+        <span class="board-t">一次输入事件的两段路：控制面下发，交付面回调</span>
+        <span class="board-meta mono">pointer down · seq 516 · 14 698 ms</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 410" role="img" aria-labelledby="input-title">
+          <title id="input-title">pointer、key 与 encoder 从场景与 Runtime 经行协议进入 engine，再由 adapter 交给 LVGL 与用户回调的路径</title>
+          <text class="dg-mono-dim" x="24" y="34">控制面</text>
+          <rect class="dg-box" x="24" y="44" width="180" height="62"/>
+          <text class="dg-mono" x="38" y="70">场景 click_at</text>
+          <text class="dg-mono-dim" x="38" y="90">pointer / key / encoder</text>
+
+          <rect class="dg-box" x="240" y="44" width="190" height="62"/>
+          <text class="dg-mono" x="254" y="70">Runtime.pointer</text>
+          <text class="dg-mono-dim" x="254" y="90">CLI / 网页 / 场景</text>
+
+          <rect class="dg-box" x="470" y="44" width="210" height="62"/>
+          <text class="dg-mono-bright" x="484" y="70">pointer down 502 534</text>
+          <text class="dg-mono-dim" x="484" y="90">seq 516 · stdin 行协议</text>
+
+          <rect class="dg-box-accent" x="720" y="44" width="240" height="62"/>
+          <text class="dg-mono" x="734" y="70">engine handle_pointer</text>
+          <text class="dg-mono-dim" x="734" y="90">解析 action / x / y → adapter</text>
+
+          <line class="dg-flow" x1="204" y1="75" x2="240" y2="75" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="430" y1="75" x2="470" y2="75" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="680" y1="75" x2="720" y2="75" marker-end="url(#dg-arrow)"/>
+
+          <text class="dg-mono-dim" x="24" y="138">交付面</text>
+          <line class="dg-flow" x1="840" y1="106" x2="840" y2="148" marker-end="url(#dg-arrow)"/>
+
+          <rect class="dg-box-accent" x="720" y="148" width="240" height="62"/>
+          <text class="dg-mono" x="734" y="174">adapter_pointer</text>
+          <text class="dg-mono-dim" x="734" y="194">store_hit → 按下 → lv_indev_read</text>
+
+          <rect class="dg-box" x="470" y="148" width="210" height="62"/>
+          <text class="dg-mono" x="484" y="174">read_cb</text>
+          <text class="dg-mono-dim" x="484" y="194">pointer / keypad / encoder</text>
+
+          <rect class="dg-box" x="240" y="148" width="190" height="62"/>
+          <text class="dg-mono" x="254" y="174">LVGL indev</text>
+          <text class="dg-mono-dim" x="254" y="194">命中 / 焦点 / 事件码</text>
+
+          <rect class="dg-box" x="24" y="148" width="180" height="62"/>
+          <text class="dg-mono-bright" x="38" y="174">用户 C 回调</text>
+          <text class="dg-mono-dim" x="38" y="194">brew_event_cb · CLICKED</text>
+
+          <line class="dg-flow" x1="720" y1="179" x2="680" y2="179" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="470" y1="179" x2="430" y2="179" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="240" y1="179" x2="204" y2="179" marker-end="url(#dg-arrow)"/>
+
+          <line class="dg-flow" x1="840" y1="210" x2="840" y2="252" marker-end="url(#dg-arrow)"/>
+          <rect class="dg-box" x="24" y="252" width="936" height="96"/>
+          <text class="dg-mono-bright" x="44" y="276">写证据与回执</text>
+          <text class="dg-mono" x="44" y="298">timeline input · seq 516 · frame_no 31 · t_ms 14 698 · hit brew_button</text>
+          <text class="dg-mono-dim" x="44" y="318">回执 hit / hit_class；objects 在下一张保留帧遍历一次，事件 dsc 来自真实注册</text>
+          <text class="dg-mono-dim" x="44" y="338">样本 key NEXT：seq 104 / 110 · t_ms 3 099 / 3 247 · delivered true，read_cb 换成 keypad</text>
+
+          <text class="dg-mono-dim" x="24" y="388">输入命令本身不推进 t_ms；只有 tick / wait 推进虚拟时间。frame_no 是已保留帧数，不是时间——pointer down 可以落在第 31 帧之后、第 32 帧之前。</text>
+        </svg>
+      </div>
+      <figcaption id="input-figcap">三种输入共用同一条 handle 与同一个编排，差异只在 adapter 的 <span class="mono">read_cb</span>。样本里除 pointer 外，还有 key <span class="mono">NEXT</span> 的 press / release（seq 104 / 110）；encoder 只带 <span class="mono">turn diff</span>，回执只有 <span class="mono">delivered</span>。命中名只对 pointer 有意义，来自 <span class="mono">hit_test</span> 的命中测试结果，不从回调反推；回调地址要等下一张保留帧的 <span class="mono">objects.ndjson</span> 才出现。</figcaption>
+    </figure>
   </section>
 
   <!-- 04 · 一帧 -->
@@ -271,6 +622,60 @@
       <figcaption id="pipe-figcap">五条出口共享同一份 framebuffer，但写入时机不同：diff 在编码前比较，objects 只对保留帧遍历一次，live 直接覆盖写。</figcaption>
     </figure>
 
+    <figure class="board" aria-labelledby="clock-figcap">
+      <div class="board-head">
+        <span class="board-k">图 03-B</span>
+        <span class="board-t">两条时间轴：墙钟只进目录名，虚拟时钟进证据</span>
+        <span class="board-meta mono">t_ms · seq · 20261130-144115-04cf</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 410" role="img" aria-labelledby="clock-title">
+          <title id="clock-title">会话目录名使用 Python 墙钟，timeline 与帧的 t_ms 使用 engine 虚拟时钟</title>
+          <text class="dg-mono-dim" x="24" y="28">墙钟 · Python</text>
+          <rect class="dg-box" x="24" y="40" width="220" height="62"/>
+          <text class="dg-mono" x="38" y="66">Runtime.start()</text>
+          <text class="dg-mono-dim" x="38" y="86">Python 本地时间</text>
+          <rect class="dg-box" x="300" y="40" width="250" height="62"/>
+          <text class="dg-mono" x="314" y="66">datetime.now()</text>
+          <text class="dg-mono-dim" x="314" y="86">strftime %Y%m%d-%H%M%S + 4 hex</text>
+          <rect class="dg-box-accent" x="606" y="40" width="270" height="62"/>
+          <text class="dg-mono-bright" x="620" y="66">会话目录名</text>
+          <text class="dg-mono" x="620" y="86">20261130-144115-04cf</text>
+          <text class="dg-mono-dim" x="968" y="66" text-anchor="end">只出现一次</text>
+          <line class="dg-flow" x1="244" y1="71" x2="300" y2="71" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="550" y1="71" x2="606" y2="71" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="24" y="124">墙钟只进目录名；不写进 timeline，也不参与动画与帧号。</text>
+
+          <text class="dg-mono-dim" x="24" y="158">虚拟时钟 · engine</text>
+          <rect class="dg-box" x="24" y="170" width="180" height="64"/>
+          <text class="dg-mono" x="38" y="196">t_ms = 0</text>
+          <text class="dg-mono-dim" x="38" y="216">engine 启动</text>
+          <rect class="dg-box" x="240" y="170" width="200" height="64"/>
+          <text class="dg-mono" x="254" y="196">tick / wait(ms)</text>
+          <text class="dg-mono-dim" x="254" y="216">命令本身不改时间</text>
+          <rect class="dg-box-accent" x="476" y="170" width="220" height="64"/>
+          <text class="dg-mono-bright" x="490" y="196">t_ms += ms</text>
+          <text class="dg-mono-dim" x="490" y="216">每个 wait 步进最多 16 ms</text>
+          <rect class="dg-box" x="732" y="170" width="244" height="64"/>
+          <text class="dg-mono" x="746" y="196">lv_tick_inc(ms)</text>
+          <text class="dg-mono-dim" x="746" y="216">动画 / 定时器 / 录制同源</text>
+          <line class="dg-flow" x1="204" y1="202" x2="240" y2="202" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="440" y1="202" x2="476" y2="202" marker-end="url(#dg-arrow)"/>
+          <line class="dg-flow" x1="696" y1="202" x2="732" y2="202" marker-end="url(#dg-arrow)"/>
+          <path class="dg-dash" d="M854 170 V144 H340 V170" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="590" y="138" text-anchor="middle">下一条 tick / wait</text>
+
+          <line class="dg-flow" x1="586" y1="234" x2="586" y2="300" marker-end="url(#dg-arrow)"/>
+          <rect class="dg-box" x="24" y="300" width="952" height="80"/>
+          <text class="dg-mono-bright" x="44" y="324">证据里的 t_ms</text>
+          <text class="dg-mono" x="44" y="346">样本：frame 31 · 14 269 → pointer down 14 698（不推进）→ pointer up 14 747 → wait 16 ms → frame 32 · 14 763</text>
+          <text class="dg-mono-dim" x="44" y="366">timeline / frame / 回执读同一个 session.t_ms；diff 与 objects 跟随所属帧，不另记时间。</text>
+          <text class="dg-mono-dim" x="24" y="398">t_ms 不是墙钟。要真实时间只能看会话目录名或文件修改时间；seq 是命令序号，也与时间无关。</text>
+        </svg>
+      </div>
+      <figcaption id="clock-figcap">样本目录名 <span class="mono">20261130-144115-04cf</span> 来自 Python 启动时的本地时间；证据里的 <span class="mono">t_ms</span> 从 0 开始，只由 <span class="mono">tick</span> / <span class="mono">wait</span> 累加。因此两次运行可以有不同的目录名，却有逐毫秒可重放的相同 <span class="mono">t_ms</span>。</figcaption>
+    </figure>
+
     <div class="objects-explainer">
       <div class="oe-copy">
         <h3>对象的只读解剖</h3>
@@ -295,6 +700,62 @@
         </dl>
       </div>
     </div>
+
+    <figure class="board" aria-labelledby="tree-figcap">
+      <div class="board-head">
+        <span class="board-k">图 03-A</span>
+        <span class="board-t">第 31 帧的父子链：对象快照不是对象树</span>
+        <span class="board-meta mono">317 个对象 · 1 个命中 · 1 条事件</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 390" role="img" aria-labelledby="tree-title">
+          <title id="tree-title">brew_button 在对象快照中的父链、同级对象与事件注册</title>
+          <text class="dg-mono-bright" x="32" y="26">path · lv_obj#0/lv_obj#44/lv_obj#45/lv_obj#101/brew_button</text>
+          <text class="dg-mono-dim" x="968" y="26" text-anchor="end">第 31 帧 · 317 个对象中的一棵子树</text>
+
+          <rect class="dg-box" x="510" y="46" width="180" height="44"/>
+          <text class="dg-label" x="600" y="65" text-anchor="middle">lv_obj#0</text>
+          <text class="dg-sub" x="600" y="80" text-anchor="middle">screen</text>
+          <line class="dg-line" x1="600" y1="90" x2="600" y2="108"/>
+
+          <rect class="dg-box" x="510" y="108" width="180" height="44"/>
+          <text class="dg-label" x="600" y="127" text-anchor="middle">lv_obj#44</text>
+          <text class="dg-sub" x="600" y="142" text-anchor="middle">父链第 1 层</text>
+          <line class="dg-line" x1="600" y1="152" x2="600" y2="170"/>
+
+          <rect class="dg-box" x="510" y="170" width="180" height="44"/>
+          <text class="dg-label" x="600" y="189" text-anchor="middle">lv_obj#45</text>
+          <text class="dg-sub" x="600" y="204" text-anchor="middle">父链第 2 层</text>
+          <line class="dg-line" x1="600" y1="214" x2="600" y2="232"/>
+
+          <rect class="dg-box" x="460" y="232" width="280" height="48"/>
+          <text class="dg-label" x="600" y="252" text-anchor="middle">lv_obj#101</text>
+          <text class="dg-sub" x="600" y="268" text-anchor="middle">容器 · 444×284</text>
+          <line class="dg-line" x1="600" y1="280" x2="600" y2="298"/>
+          <line class="dg-line" x1="430" y1="298" x2="770" y2="298"/>
+          <line class="dg-line" x1="430" y1="298" x2="430" y2="314"/>
+          <line class="dg-line" x1="770" y1="298" x2="770" y2="314"/>
+
+          <rect class="dg-box-accent" x="340" y="314" width="180" height="54"/>
+          <text class="dg-label" x="430" y="335" text-anchor="middle">brew_button</text>
+          <text class="dg-sub" x="430" y="351" text-anchor="middle">rect 122×48 · 命中</text>
+
+          <rect class="dg-box" x="680" y="314" width="180" height="54"/>
+          <text class="dg-label" x="770" y="335" text-anchor="middle">customize_button</text>
+          <text class="dg-sub" x="770" y="351" text-anchor="middle">同级对象</text>
+
+          <rect class="dg-box-accent" x="24" y="248" width="280" height="110"/>
+          <text class="dg-mono-bright" x="40" y="270">事件 dsc · 真实注册</text>
+          <text class="dg-mono-bright" x="40" y="292">LV_EVENT_CLICKED</text>
+          <text class="dg-mono" x="40" y="312">0x42fae0 − module_base</text>
+          <text class="dg-mono-dim" x="40" y="328">= 0x2fae0 → addr2line</text>
+          <text class="dg-mono-bright" x="40" y="348">brew_event_cb · coffee_home.c:70</text>
+          <path class="dg-dash" d="M304 340 H340" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="968" y="386" text-anchor="end">名字由用户给出；缺失时只剩 lv_obj#NN</text>
+        </svg>
+      </div>
+      <figcaption id="tree-figcap"><span class="mono">path</span> 的每一段都是父链；对象快照只在帧落盘时遍历一次，同一个 path 在下一帧可能换了父容器。事件卡里的地址要先减 <span class="mono">module_base</span> 再 <span class="mono">addr2line</span>；解析不到时只留地址，不猜。</figcaption>
+    </figure>
   </section>
 
   <!-- 05 · 证据解剖（粘性大图） -->
@@ -304,6 +765,138 @@
       <h2 id="ev-title">会话不是一个文件夹，是一张按帧对齐的账本。</h2>
       <p class="chapter-deck">拖动滑块或悬停帧条，同一时刻的帧、输入、对象、diff 与日志会一起切换。右边这张档案会一直跟着你——它展示「一次点击如何穿越五份文件」，不是五份文件各自在说什么。</p>
     </header>
+
+    <figure class="board" aria-labelledby="ledger-figcap">
+      <div class="board-head">
+        <span class="board-k">图 04-A</span>
+        <span class="board-t">55 帧按帧号对齐：变化、对象与输入</span>
+        <span class="board-meta mono">0 → 18 657 ms · 54 次比较 · 51 次输入</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 392" role="img" aria-labelledby="ledger-title">
+          <title id="ledger-title">样本会话 55 张保留帧按时间对齐的变化面积、对象数量与输入分布</title>
+          <line class="dg-grid" x1="222.0" y1="32" x2="222.0" y2="352"/>
+          <line class="dg-grid" x1="388.7" y1="32" x2="388.7" y2="352"/>
+          <line class="dg-grid" x1="555.3" y1="32" x2="555.3" y2="352"/>
+          <line class="dg-grid" x1="722.0" y1="32" x2="722.0" y2="352"/>
+          <line class="dg-grid" x1="888.7" y1="32" x2="888.7" y2="352"/>
+          <rect x="565.0" y="32" width="30.7" height="320" fill="rgba(200,164,100,.05)"/>
+          <line class="dg-guide" x1="72.0" y1="32" x2="72.0" y2="352"/>
+          <text class="dg-mono-dim" x="76.0" y="22" text-anchor="start">F001 · 0 s</text>
+          <line class="dg-guide" x1="388.7" y1="32" x2="388.7" y2="352"/>
+          <text class="dg-mono-dim" x="388.7" y="22" text-anchor="middle">F020 · 8.96 s</text>
+          <line class="dg-guide" x1="572.0" y1="32" x2="572.0" y2="352"/>
+          <line class="dg-guide" x1="588.7" y1="32" x2="588.7" y2="352"/>
+          <line class="dg-guide" x1="972.0" y1="32" x2="972.0" y2="352"/>
+          <text class="dg-mono-dim" x="968.0" y="22" text-anchor="end">F055 · 18.6 s</text>
+          <text class="dg-mono-dim" x="580.4" y="22" text-anchor="middle">F031·32 · 14.3 s</text>
+          <text class="dg-mono-dim" x="62" y="78" text-anchor="end">变化面积</text>
+          <text class="dg-mono-dim" x="62" y="92" text-anchor="end">√ 缩放</text>
+          <text class="dg-mono-dim" x="62" y="234" text-anchor="end">对象数</text>
+          <text class="dg-mono-dim" x="62" y="248" text-anchor="end">314–360</text>
+          <text class="dg-mono-dim" x="62" y="336" text-anchor="end">输入</text>
+          <text class="dg-mono-dim" x="62" y="350" text-anchor="end">51 次</text>
+          <rect class="dg-bar" x="83.7" y="187.7" width="10" height="2.3"><title>F002 · 0.0302% · 145 px</title></rect>
+          <rect class="dg-bar-mid" x="100.3" y="154.9" width="10" height="35.1"><title>F003 · 7.1013% · 34086 px</title></rect>
+          <rect class="dg-bar" x="117.0" y="188.1" width="10" height="1.9"><title>F004 · 0.0198% · 95 px</title></rect>
+          <rect class="dg-bar" x="133.7" y="188.1" width="10" height="1.9"><title>F005 · 0.0202% · 97 px</title></rect>
+          <rect class="dg-bar" x="150.3" y="187.7" width="10" height="2.3"><title>F006 · 0.0292% · 140 px</title></rect>
+          <rect class="dg-bar-mid" x="167.0" y="153.2" width="10" height="36.8"><title>F007 · 7.7898% · 37391 px</title></rect>
+          <rect class="dg-bar-mid" x="183.7" y="152.8" width="10" height="37.2"><title>F008 · 7.9619% · 38217 px</title></rect>
+          <rect class="dg-bar-mid" x="200.3" y="152.8" width="10" height="37.2"><title>F009 · 7.9619% · 38217 px</title></rect>
+          <rect class="dg-bar" x="217.0" y="187.7" width="10" height="2.3"><title>F010 · 0.0306% · 147 px</title></rect>
+          <rect class="dg-bar-mid" x="233.7" y="154.7" width="10" height="35.3"><title>F011 · 7.1600% · 34368 px</title></rect>
+          <rect class="dg-bar-mid" x="250.3" y="150.0" width="10" height="40.0"><title>F012 · 9.2035% · 44177 px</title></rect>
+          <rect class="dg-bar-hot" x="267.0" y="138.5" width="10" height="51.5"><title>F013 · 15.2675% · 73284 px</title></rect>
+          <rect class="dg-bar" x="283.7" y="188.2" width="10" height="1.8"><title>F014 · 0.0179% · 86 px</title></rect>
+          <rect class="dg-bar-hot" x="300.3" y="129.5" width="10" height="60.5"><title>F015 · 21.0435% · 101009 px</title></rect>
+          <rect class="dg-bar" x="317.0" y="187.7" width="10" height="2.3"><title>F016 · 0.0306% · 147 px</title></rect>
+          <rect class="dg-bar-hot" x="333.7" y="140.8" width="10" height="49.2"><title>F017 · 13.9556% · 66987 px</title></rect>
+          <rect class="dg-bar-mid" x="350.3" y="149.5" width="10" height="40.5"><title>F018 · 9.4531% · 45375 px</title></rect>
+          <rect class="dg-bar" x="367.0" y="187.7" width="10" height="2.3"><title>F019 · 0.0298% · 143 px</title></rect>
+          <rect class="dg-bar-hot" x="383.7" y="70.0" width="10" height="120.0"><title>F020 · 82.9231% · 398031 px</title></rect>
+          <rect class="dg-bar" x="400.3" y="188.5" width="10" height="1.5"><title>F021 · 0.0135% · 65 px</title></rect>
+          <rect class="dg-bar-hot" x="417.0" y="70.0" width="10" height="120.0"><title>F022 · 82.9231% · 398031 px</title></rect>
+          <rect class="dg-bar" x="433.7" y="187.1" width="10" height="2.9"><title>F023 · 0.0492% · 236 px</title></rect>
+          <rect class="dg-bar-mid" x="450.3" y="150.0" width="10" height="40.0"><title>F024 · 9.2110% · 44213 px</title></rect>
+          <rect class="dg-bar" x="467.0" y="187.7" width="10" height="2.3"><title>F025 · 0.0302% · 145 px</title></rect>
+          <rect class="dg-bar-hot" x="483.7" y="141.1" width="10" height="48.9"><title>F026 · 13.7927% · 66205 px</title></rect>
+          <rect class="dg-bar" x="500.3" y="182.5" width="10" height="7.5"><title>F027 · 0.3273% · 1571 px</title></rect>
+          <rect class="dg-bar" x="517.0" y="188.1" width="10" height="1.9"><title>F028 · 0.0198% · 95 px</title></rect>
+          <rect class="dg-bar-hot" x="533.7" y="129.5" width="10" height="60.5"><title>F029 · 21.0435% · 101009 px</title></rect>
+          <rect class="dg-bar" x="550.3" y="188.1" width="10" height="1.9"><title>F030 · 0.0202% · 97 px</title></rect>
+          <rect class="dg-bar" x="567.0" y="187.7" width="10" height="2.3"><title>F031 · 0.0292% · 140 px</title></rect>
+          <rect class="dg-bar-hot" x="583.7" y="92.1" width="10" height="97.9"><title>F032 · 55.2217% · 265064 px</title></rect>
+          <rect class="dg-bar" x="600.3" y="188.3" width="10" height="1.7"><title>F033 · 0.0173% · 83 px</title></rect>
+          <rect class="dg-bar" x="617.0" y="188.5" width="10" height="1.5"><title>F034 · 0.0125% · 60 px</title></rect>
+          <rect class="dg-bar" x="633.7" y="187.9" width="10" height="2.1"><title>F035 · 0.0250% · 120 px</title></rect>
+          <rect class="dg-bar" x="650.3" y="188.6" width="10" height="1.4"><title>F036 · 0.0117% · 56 px</title></rect>
+          <rect class="dg-bar" x="667.0" y="188.5" width="10" height="1.5"><title>F037 · 0.0133% · 64 px</title></rect>
+          <rect class="dg-bar" x="683.7" y="186.6" width="10" height="3.4"><title>F038 · 0.0658% · 316 px</title></rect>
+          <rect class="dg-bar" x="700.3" y="188.6" width="10" height="1.4"><title>F039 · 0.0115% · 55 px</title></rect>
+          <rect class="dg-bar" x="717.0" y="188.6" width="10" height="1.4"><title>F040 · 0.0094% · 45 px</title></rect>
+          <rect class="dg-bar" x="733.7" y="188.6" width="10" height="1.4"><title>F041 · 0.0085% · 41 px</title></rect>
+          <rect class="dg-bar" x="750.3" y="182.5" width="10" height="7.5"><title>F042 · 0.3208% · 1540 px</title></rect>
+          <rect class="dg-bar" x="767.0" y="188.2" width="10" height="1.8"><title>F043 · 0.0187% · 90 px</title></rect>
+          <rect class="dg-bar" x="783.7" y="187.1" width="10" height="2.9"><title>F044 · 0.0473% · 227 px</title></rect>
+          <rect class="dg-bar" x="800.3" y="188.6" width="10" height="1.4"><title>F045 · 0.0073% · 35 px</title></rect>
+          <rect class="dg-bar" x="817.0" y="188.5" width="10" height="1.5"><title>F046 · 0.0125% · 60 px</title></rect>
+          <rect class="dg-bar" x="833.7" y="187.9" width="10" height="2.1"><title>F047 · 0.0248% · 119 px</title></rect>
+          <rect class="dg-bar" x="850.3" y="188.5" width="10" height="1.5"><title>F048 · 0.0123% · 59 px</title></rect>
+          <rect class="dg-bar" x="867.0" y="188.4" width="10" height="1.6"><title>F049 · 0.0156% · 75 px</title></rect>
+          <rect class="dg-bar" x="883.7" y="187.3" width="10" height="2.7"><title>F050 · 0.0427% · 205 px</title></rect>
+          <rect class="dg-bar" x="900.3" y="188.5" width="10" height="1.5"><title>F051 · 0.0125% · 60 px</title></rect>
+          <rect class="dg-bar" x="917.0" y="188.6" width="10" height="1.4"><title>F052 · 0.0077% · 37 px</title></rect>
+          <rect class="dg-bar" x="933.7" y="188.0" width="10" height="2.0"><title>F053 · 0.0235% · 113 px</title></rect>
+          <rect class="dg-bar" x="950.3" y="188.6" width="10" height="1.4"><title>F054 · 0.0110% · 53 px</title></rect>
+          <rect class="dg-bar" x="967.0" y="188.4" width="10" height="1.6"><title>F055 · 0.0150% · 72 px</title></rect>
+          <line class="dg-line" x1="72" y1="190" x2="972" y2="190"/>
+          <polyline class="dg-objline" points="72.0,286.9 88.7,286.9 105.3,286.9 122.0,286.9 138.7,286.9 155.3,286.9 172.0,286.9 188.7,286.9 205.3,286.9 222.0,286.9 238.7,286.9 255.3,286.9 272.0,286.9 288.7,286.9 305.3,286.9 322.0,286.9 338.7,286.9 355.3,286.9 372.0,286.9 388.7,276.6 405.3,276.6 422.0,283.0 438.7,283.0 455.3,283.0 472.0,283.0 488.7,283.0 505.3,283.0 522.0,283.0 538.7,283.0 555.3,283.0 572.0,283.0 588.7,228.0 605.3,228.0 622.0,228.0 638.7,228.0 655.3,228.0 672.0,228.0 688.7,228.0 705.3,228.0 722.0,228.0 738.7,228.0 755.3,228.0 772.0,228.0 788.7,228.0 805.3,228.0 822.0,228.0 838.7,228.0 855.3,228.0 872.0,228.0 888.7,228.0 905.3,228.0 922.0,228.0 938.7,228.0 955.3,228.0 972.0,228.0"/>
+          <circle class="dg-dot" cx="72.0" cy="286.9" r="2.4"><title>F001 · 314 个对象</title></circle>
+          <circle class="dg-dot" cx="388.7" cy="276.6" r="2.4"><title>F020 · 322 个对象</title></circle>
+          <circle class="dg-dot" cx="572.0" cy="283.0" r="2.4"><title>F031 · 317 个对象</title></circle>
+          <circle class="dg-dot" cx="588.7" cy="228.0" r="2.4"><title>F032 · 360 个对象</title></circle>
+          <circle class="dg-dot" cx="972.0" cy="228.0" r="2.4"><title>F055 · 360 个对象</title></circle>
+          <text class="dg-mono-dim" x="78.0" y="278.9" text-anchor="start">314</text>
+          <text class="dg-mono-dim" x="388.7" y="268.6" text-anchor="middle">322</text>
+          <text class="dg-mono-dim" x="588.7" y="220.0" text-anchor="middle">360</text>
+          <line class="dg-line" x1="72" y1="294" x2="972" y2="294"/>
+          <line class="dg-input-hit" x1="72.0" y1="340" x2="72.0" y2="327"><title>F001 · 1 条输入 · pointer/down</title></line>
+          <line class="dg-input-hit" x1="88.7" y1="340" x2="88.7" y2="327"><title>F002 · 1 条输入 · pointer/up</title></line>
+          <line class="dg-input" x1="122.0" y1="340" x2="122.0" y2="327"><title>F004 · 4 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="138.7" y1="340" x2="138.7" y2="327"><title>F005 · 5 条输入 · key/press key/release pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="155.3" y1="340" x2="155.3" y2="327"><title>F006 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="172.0" y1="340" x2="172.0" y2="327"><title>F007 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="188.7" y1="340" x2="188.7" y2="327"><title>F008 · 3 条输入 · pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="222.0" y1="340" x2="222.0" y2="327"><title>F010 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="238.7" y1="340" x2="238.7" y2="327"><title>F011 · 3 条输入 · pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="255.3" y1="340" x2="255.3" y2="327"><title>F012 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input" x1="272.0" y1="340" x2="272.0" y2="327"><title>F013 · 4 条输入 · pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="288.7" y1="340" x2="288.7" y2="327"><title>F014 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="322.0" y1="340" x2="322.0" y2="327"><title>F016 · 4 条输入 · pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="338.7" y1="340" x2="338.7" y2="327"><title>F017 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="372.0" y1="340" x2="372.0" y2="327"><title>F019 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="405.3" y1="340" x2="405.3" y2="327"><title>F021 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="438.7" y1="340" x2="438.7" y2="327"><title>F023 · 4 条输入 · pointer/down pointer/move pointer/up</title></line>
+          <line class="dg-input-hit" x1="472.0" y1="340" x2="472.0" y2="327"><title>F025 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="522.0" y1="340" x2="522.0" y2="327"><title>F028 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-input-hit" x1="572.0" y1="340" x2="572.0" y2="327"><title>F031 · 2 条输入 · pointer/down pointer/up</title></line>
+          <line class="dg-line" x1="72" y1="340" x2="972" y2="340"/>
+          <text class="dg-mono-bright" x="72.0" y="320" text-anchor="start">drink_card_6</text>
+          <text class="dg-mono-bright" x="372.0" y="320" text-anchor="middle">setting_reset</text>
+          <text class="dg-mono-bright" x="572.0" y="320" text-anchor="middle">brew_button</text>
+          <line class="dg-line" x1="72" y1="352" x2="972" y2="352"/>
+          <text class="dg-mono-dim" x="72.0" y="370" text-anchor="start">F001</text>
+          <text class="dg-mono-dim" x="222.0" y="370" text-anchor="middle">F010</text>
+          <text class="dg-mono-dim" x="388.7" y="370" text-anchor="middle">F020</text>
+          <text class="dg-mono-dim" x="555.3" y="370" text-anchor="middle">F030</text>
+          <text class="dg-mono-dim" x="722.0" y="370" text-anchor="middle">F040</text>
+          <text class="dg-mono-dim" x="888.7" y="370" text-anchor="middle">F050</text>
+          <text class="dg-mono-dim" x="972.0" y="370" text-anchor="end">F055</text>
+        </svg>
+      </div>
+      <figcaption id="ledger-figcap">三条泳道共用同一批 <span class="mono">frame_no</span>；横轴按帧号等距，不是按墙钟时间。变化面积按平方根缩放，否则 36 根低于 0.1% 的细线会在 82.92% 的两根高柱旁消失；对象数取每帧快照的总数，不是屏内可见数。输入标记只表示「这一帧写入了输入」，不表示画面一定变化。</figcaption>
+    </figure>
 
     <div class="evidence-wrap">
       <div class="evidence-contents">
@@ -339,7 +932,7 @@
         </section>
         <section class="ev-block" data-frame="31">
           <p class="ev-note"><span class="mono">t = 14 269 ms</span> · 命中测试</p>
-          <h3>「开始萃取」：被最小面积接住</h3>
+          <h3>「开始萃取」：被命中测试接住</h3>
           <p>点在 <span class="mono">(502, 534)</span>，位于 <span class="mono">brew_button</span> 的 122×48 矩形内。指针回执写着 <span class="mono">hit: brew_button</span>，同时三分支对象档案给出完整父链、事件码与符号。</p>
           <ul class="evidence-files">
             <li><b>input</b><span class="mono">pointer down 502 534 · seq 516</span></li>
@@ -410,6 +1003,87 @@
         <p class="stage-hint">键盘 <kbd>[</kbd> <kbd>]</kbd> 或 <kbd>←</kbd> <kbd>→</kbd> 逐帧；点帧条任意帧跳转。数值读自 <span class="mono">timeline.ndjson</span>、<span class="mono">frame_diffs.ndjson</span>、<span class="mono">objects.ndjson</span>。</p>
       </aside>
     </div>
+
+    <figure class="board" aria-labelledby="session-figcap">
+      <div class="board-head">
+        <span class="board-k">图 04-B</span>
+        <span class="board-t">一次会话的目录：每份文件只回答一种问题</span>
+        <span class="board-meta mono">12 个条目 · 4.0 MiB 帧 · 94 条回执</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 440" role="img" aria-labelledby="session-title">
+          <title id="session-title">样本会话目录的条目与每份证据回答的问题</title>
+          <rect class="dg-box-accent" x="24" y="174" width="210" height="68"/>
+          <text class="dg-mono-bright" x="44" y="205">20261130-144115-04cf</text>
+          <text class="dg-mono-dim" x="44" y="226">user/sessions/ · 会话根</text>
+          <line class="dg-line" x1="282" y1="21" x2="282" y2="395"/>
+          <line class="dg-line" x1="234" y1="208" x2="282" y2="208"/>
+
+          <line class="dg-line" x1="282" y1="21" x2="320" y2="21"/>
+          <rect class="dg-box" x="320" y="8" width="210" height="26"/>
+          <text class="dg-mono-bright" x="332" y="25">manifest.json</text>
+          <text class="dg-sub" x="556" y="25">status · engine sha256 · module_base</text>
+
+          <line class="dg-line" x1="282" y1="55" x2="320" y2="55"/>
+          <rect class="dg-box" x="320" y="42" width="210" height="26"/>
+          <text class="dg-mono-bright" x="332" y="59">timeline.ndjson</text>
+          <text class="dg-sub" x="556" y="59">149 条事件；frame / input / wait / mark / end</text>
+
+          <line class="dg-line" x1="282" y1="89" x2="320" y2="89"/>
+          <rect class="dg-box" x="320" y="76" width="210" height="26"/>
+          <text class="dg-mono-bright" x="332" y="93">frame_diffs.ndjson</text>
+          <text class="dg-sub" x="556" y="93">54 次比较；bbox · changed_px · ratio</text>
+
+          <line class="dg-line" x1="282" y1="123" x2="320" y2="123"/>
+          <rect class="dg-box" x="320" y="110" width="210" height="26"/>
+          <text class="dg-mono-bright" x="332" y="127">objects.ndjson</text>
+          <text class="dg-sub" x="556" y="127">55 行；path · rect · events[]</text>
+
+          <line class="dg-line" x1="282" y1="157" x2="320" y2="157"/>
+          <rect class="dg-box" x="320" y="144" width="210" height="26"/>
+          <text class="dg-mono-bright" x="332" y="161">frames/</text>
+          <text class="dg-sub" x="556" y="161">55 张 PNG · 3.99 MiB；只写变化帧</text>
+
+          <line class="dg-line" x1="282" y1="191" x2="320" y2="191"/>
+          <rect class="dg-box" x="320" y="178" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="195">snapshots/</text>
+          <text class="dg-sub" x="556" y="195">mark / snapshot 另存的命名 PNG</text>
+
+          <line class="dg-line" x1="282" y1="225" x2="320" y2="225"/>
+          <rect class="dg-box" x="320" y="212" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="229">bindings.json</text>
+          <text class="dg-sub" x="556" y="229">事件绑定文件的会话快照</text>
+
+          <line class="dg-line" x1="282" y1="259" x2="320" y2="259"/>
+          <rect class="dg-box" x="320" y="246" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="263">annotations.json</text>
+          <text class="dg-sub" x="556" y="263">普通标注 / 事件标注；单帧或区间</text>
+
+          <line class="dg-line" x1="282" y1="293" x2="320" y2="293"/>
+          <rect class="dg-box" x="320" y="280" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="297">whiteboards.json</text>
+          <text class="dg-sub" x="556" y="297">frame / range / global 三种 scope</text>
+
+          <line class="dg-line" x1="282" y1="327" x2="320" y2="327"/>
+          <rect class="dg-box" x="320" y="314" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="331">build.log</text>
+          <text class="dg-sub" x="556" y="331">构建方式写在第一行</text>
+
+          <line class="dg-line" x1="282" y1="361" x2="320" y2="361"/>
+          <rect class="dg-box" x="320" y="348" width="210" height="26"/>
+          <text class="dg-mono" x="332" y="365">engine.log</text>
+          <text class="dg-sub" x="556" y="365">应用自己的 printf</text>
+
+          <line class="dg-dash" x1="282" y1="395" x2="320" y2="395"/>
+          <rect class="dg-box" x="320" y="382" width="210" height="26" stroke-dasharray="4 4"/>
+          <text class="dg-mono-dim" x="332" y="399">live.rgba</text>
+          <text class="dg-sub" x="556" y="399">仅 live 测试；临时原始帧流</text>
+
+          <text class="dg-mono-dim" x="24" y="428">录制期间有临时 .encode/，正常停止后删除；record=false 时只写 live.rgba。</text>
+        </svg>
+      </div>
+      <figcaption id="session-figcap">五种核心证据按帧对齐：<span class="mono">timeline</span>、<span class="mono">frame_diffs</span>、<span class="mono">objects</span>、<span class="mono">frames/</span> 与 <span class="mono">manifest</span>；其余条目记录人工层与构建层。AI 先读索引里的文字与 bbox，再按需打开整帧或局部图。</figcaption>
+    </figure>
   </section>
 
   <!-- 06 · 检视台 -->
@@ -463,6 +1137,57 @@
       <article><h4>两种标注，一个画布</h4><p><kbd>Tab</kbd> 切换；普通标注只画画面，事件标注只写文字。正因互斥，白板永远不覆盖对象命中框。</p></article>
       <article><h4>live 期间只读</h4><p>live 测试或录制时，两种标注都禁用；标注、白板、绑定写入一律返回 <span class="mono">409 live_active</span>。证据不能被事后篡改。</p></article>
     </div>
+
+    <figure class="board" aria-labelledby="state-figcap">
+      <div class="board-head">
+        <span class="board-k">图 05-A</span>
+        <span class="board-t">事件绑定的四个状态，都是算出来的</span>
+        <span class="board-meta mono">ok · stale_anchor · event_gone · unbound</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 390" role="img" aria-labelledby="state-title">
+          <title id="state-title">事件绑定从锚点求值到四种状态，以及 live 期间的写入锁</title>
+          <text class="dg-mono-dim" x="972" y="22" text-anchor="end">状态不写进绑定文件，只在读取时求值</text>
+          <rect class="dg-box-accent" x="28" y="140" width="230" height="64"/>
+          <text class="dg-label" x="143" y="165" text-anchor="middle">绑定记录</text>
+          <text class="dg-mono-dim" x="143" y="185" text-anchor="middle">锚点 = path + 事件名</text>
+
+          <path class="dg-flow" d="M258 172 H318 V57 H380" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M258 172 H318 V129 H380" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M258 172 H318 V201 H380" marker-end="url(#dg-arrow)"/>
+          <path class="dg-dash" d="M258 172 H344 V273 H380" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="334" y="264" text-anchor="end">无记录</text>
+
+          <rect class="dg-state-ok" x="380" y="30" width="230" height="54"/>
+          <text class="dg-label" x="495" y="52" text-anchor="middle">ok</text>
+          <text class="dg-sub" x="495" y="68" text-anchor="middle">绑定有效</text>
+          <text class="dg-sub" x="648" y="55">对象在 · 事件已注册</text>
+          <text class="dg-mono-dim" x="648" y="72">符号解析只补回调名</text>
+
+          <rect class="dg-state-warn" x="380" y="102" width="230" height="54"/>
+          <text class="dg-label" x="495" y="124" text-anchor="middle">stale_anchor</text>
+          <text class="dg-sub" x="495" y="140" text-anchor="middle">对象 path 不存在</text>
+          <text class="dg-sub" x="648" y="127">同一 path 在本次会话找不到</text>
+          <text class="dg-mono-dim" x="648" y="144">绑定保留，状态变了</text>
+
+          <rect class="dg-state-bad" x="380" y="174" width="230" height="54"/>
+          <text class="dg-label" x="495" y="196" text-anchor="middle">event_gone</text>
+          <text class="dg-sub" x="495" y="212" text-anchor="middle">事件未注册</text>
+          <text class="dg-sub" x="648" y="199">对象还在，但事件没有注册</text>
+          <text class="dg-mono-dim" x="648" y="216">dsc 里没有这条事件码</text>
+
+          <rect class="dg-state-idle" x="380" y="246" width="230" height="54"/>
+          <text class="dg-label" x="495" y="268" text-anchor="middle">unbound</text>
+          <text class="dg-sub" x="495" y="284" text-anchor="middle">没有绑定记录</text>
+          <text class="dg-sub" x="648" y="271">只有源码可读</text>
+          <text class="dg-mono-dim" x="648" y="288">没有业务描述与评论</text>
+
+          <rect class="dg-lock" x="28" y="326" width="944" height="42"/>
+          <text class="dg-mono" x="44" y="352">live 测试 / 录制期间：两种标注都禁用；annotations / whiteboards / bindings 写入一律 409 live_active</text>
+        </svg>
+      </div>
+      <figcaption id="state-figcap">绑定锚点是对象 <span class="mono">path</span> 加事件名；每次打开会话重新求值，不把结果写回。真实回调由符号解析补上，解析不到时只留地址；<span class="mono">unbound</span> 表示没有记录，不是绑定失败。</figcaption>
+    </figure>
   </section>
 
   <!-- 07 · 真源与构建 -->
@@ -534,6 +1259,69 @@
         </article>
       </div>
     </div>
+
+    <figure class="board" aria-labelledby="build-figcap">
+      <div class="board-head">
+        <span class="board-k">图 06-A</span>
+        <span class="board-t">构建方式的选择：同一份 engine，三条落地路径</span>
+        <span class="board-meta mono">auto · source · prebuilt · --no-build</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 420" role="img" aria-labelledby="build-title-svg">
+          <title id="build-title-svg">BuildPlan 在源码树、宿主 SDK 与已有 engine 之间选择构建方式的决策图</title>
+          <rect class="dg-box-accent" x="24" y="166" width="150" height="64"/>
+          <text class="dg-label" x="99" y="191" text-anchor="middle">BuildPlan</text>
+          <text class="dg-mono-dim" x="99" y="210" text-anchor="middle">auto / source / prebuilt</text>
+          <line class="dg-flow" x1="174" y1="198" x2="212" y2="198" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="193" y="190" text-anchor="middle">auto</text>
+
+          <path class="dg-box" d="M270 166 L328 198 L270 230 L212 198 Z"/>
+          <text class="dg-mono" x="270" y="194" text-anchor="middle">engine/lvgl/</text>
+          <text class="dg-mono" x="270" y="208" text-anchor="middle">&lt;v&gt; 存在?</text>
+
+          <path class="dg-flow" d="M270 166 V110 H390" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="330" y="102" text-anchor="middle">有源码</text>
+          <rect class="dg-box" x="390" y="62" width="250" height="96"/>
+          <text class="dg-label" x="515" y="86" text-anchor="middle">source · 源码构建</text>
+          <text class="dg-mono" x="515" y="108" text-anchor="middle">CMake 3.20+ · Ninja · GCC</text>
+          <text class="dg-mono-dim" x="515" y="126" text-anchor="middle">zlib / libpng 源码</text>
+          <text class="dg-mono-dim" x="515" y="144" text-anchor="middle">编译 engine 与 user/app</text>
+
+          <line class="dg-flow" x1="328" y1="198" x2="412" y2="198" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="370" y="190" text-anchor="middle">无源码</text>
+          <path class="dg-box" d="M470 166 L528 198 L470 230 L412 198 Z"/>
+          <text class="dg-mono" x="470" y="194" text-anchor="middle">dist/lvgl/</text>
+          <text class="dg-mono" x="470" y="208" text-anchor="middle">&lt;v&gt; 存在?</text>
+
+          <path class="dg-flow" d="M470 230 V320" marker-end="url(#dg-arrow-bad)"/>
+          <rect class="dg-box-bad" x="350" y="320" width="240" height="56"/>
+          <text class="dg-label" x="470" y="344" text-anchor="middle">BuildError</text>
+          <text class="dg-mono-dim" x="470" y="362" text-anchor="middle">装源码或宿主 SDK</text>
+
+          <path class="dg-flow" d="M528 198 H560 V282 H590" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="548" y="190" text-anchor="middle">有 SDK</text>
+          <rect class="dg-box" x="590" y="240" width="250" height="96"/>
+          <text class="dg-label" x="715" y="264" text-anchor="middle">prebuilt · 预编译构建</text>
+          <text class="dg-mono" x="715" y="286" text-anchor="middle">仅 GCC（15.2.0）</text>
+          <text class="dg-mono-dim" x="715" y="304" text-anchor="middle">链接宿主 SDK 静态库</text>
+          <text class="dg-mono-dim" x="715" y="322" text-anchor="middle">manifest 校验</text>
+
+          <path class="dg-flow" d="M640 110 H780 V198 H830" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M840 288 H880 V230" marker-end="url(#dg-arrow)"/>
+          <rect class="dg-box-accent" x="830" y="166" width="146" height="64"/>
+          <text class="dg-mono-bright" x="903" y="192" text-anchor="middle">lvgl_engine.exe</text>
+          <text class="dg-mono-dim" x="903" y="210" text-anchor="middle">build/lvgl/&lt;v&gt;/</text>
+
+          <rect class="dg-box" x="24" y="266" width="190" height="68" stroke-dasharray="4 4"/>
+          <text class="dg-mono-bright" x="119" y="288" text-anchor="middle">--no-build</text>
+          <text class="dg-sub" x="119" y="306" text-anchor="middle">复用现有 exe</text>
+          <text class="dg-mono-dim" x="119" y="322" text-anchor="middle">缺失报 EngineNotFound</text>
+
+          <text class="dg-mono-dim" x="24" y="404">构建方式写在 build.log 第一行；auto 有源码走源码，否则走宿主 SDK。切换模式会删除旧 engine。</text>
+        </svg>
+      </div>
+      <figcaption id="build-figcap"><span class="mono">auto</span> 是默认，不是第四种构建方式：它只决定先看源码树还是宿主 SDK。<span class="mono">--no-build</span> 不属于构建，只是复用；复用失败不静默重建，直接报错。</figcaption>
+    </figure>
   </section>
 
   <!-- 08 · 多版本与边界 -->
@@ -576,6 +1364,79 @@
         </dl>
       </div>
     </div>
+
+    <figure class="board" aria-labelledby="adapter-figcap">
+      <div class="board-head">
+        <span class="board-k">图 07-A</span>
+        <span class="board-t">六个版本，两个适配器，一条 include 边界</span>
+        <span class="board-meta mono">9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3</span>
+      </div>
+      <div class="board-scroll">
+        <svg viewBox="0 0 1000 370" role="img" aria-labelledby="adapter-title">
+          <title id="adapter-title">engine 其余部分经 adapter.h 分流到 adapter_9x.c 与 adapter_8x.c，再落到六个 LVGL 版本</title>
+          <rect class="dg-box" x="24" y="132" width="200" height="88"/>
+          <text class="dg-label" x="124" y="158" text-anchor="middle">engine core</text>
+          <text class="dg-mono" x="124" y="180" text-anchor="middle">core/ · render/ · main</text>
+          <text class="dg-mono-dim" x="124" y="198" text-anchor="middle">只依赖 adapter.h</text>
+
+          <line class="dg-flow" x1="224" y1="176" x2="286" y2="176" marker-end="url(#dg-arrow)"/>
+          <rect class="dg-box-accent" x="286" y="150" width="130" height="52"/>
+          <text class="dg-mono-bright" x="351" y="181" text-anchor="middle">adapter.h</text>
+
+          <line class="dg-guide" x1="446" y1="24" x2="446" y2="332"/>
+          <text class="dg-mono-dim" x="458" y="32">这条线右侧的 adapter_*.c 才 #include LVGL</text>
+
+          <path class="dg-flow" d="M416 176 H460 V95 H500" marker-end="url(#dg-arrow)"/>
+          <path class="dg-flow" d="M416 176 H460 V275 H500" marker-end="url(#dg-arrow)"/>
+          <text class="dg-mono-dim" x="470" y="86" text-anchor="middle">9.x</text>
+          <text class="dg-mono-dim" x="470" y="292" text-anchor="middle">8.x</text>
+
+          <rect class="dg-box" x="500" y="60" width="220" height="70"/>
+          <text class="dg-mono-bright" x="610" y="84" text-anchor="middle">adapter_9x.c</text>
+          <text class="dg-mono-dim" x="610" y="106" text-anchor="middle">lv_indev_create</text>
+          <text class="dg-mono-dim" x="610" y="122" text-anchor="middle">lv_indev_set_read_cb</text>
+
+          <rect class="dg-box" x="500" y="240" width="220" height="70"/>
+          <text class="dg-mono-bright" x="610" y="264" text-anchor="middle">adapter_8x.c</text>
+          <text class="dg-mono-dim" x="610" y="286" text-anchor="middle">lv_indev_drv_*</text>
+          <text class="dg-mono-dim" x="610" y="302" text-anchor="middle">旧输入驱动</text>
+
+          <line class="dg-line" x1="748" y1="49" x2="748" y2="157"/>
+          <line class="dg-line" x1="720" y1="95" x2="748" y2="95"/>
+          <line class="dg-line" x1="748" y1="49" x2="780" y2="49"/>
+          <line class="dg-line" x1="748" y1="85" x2="780" y2="85"/>
+          <line class="dg-line" x1="748" y1="121" x2="780" y2="121"/>
+          <line class="dg-line" x1="748" y1="157" x2="780" y2="157"/>
+
+          <rect class="dg-box-accent" x="780" y="36" width="190" height="26"/>
+          <text class="dg-mono-bright" x="792" y="53">9.6</text>
+          <text class="dg-mono-dim" x="958" y="53" text-anchor="end">默认宿主</text>
+          <rect class="dg-box" x="780" y="72" width="190" height="26"/>
+          <text class="dg-mono" x="792" y="89">9.5</text>
+          <text class="dg-mono-dim" x="958" y="89" text-anchor="end">向后兼容</text>
+          <rect class="dg-box" x="780" y="108" width="190" height="26"/>
+          <text class="dg-mono" x="792" y="125">9.4</text>
+          <text class="dg-mono-dim" x="958" y="125" text-anchor="end">设备基线</text>
+          <rect class="dg-box" x="780" y="144" width="190" height="26" stroke-dasharray="4 4"/>
+          <text class="dg-mono-dim" x="792" y="161">9.1</text>
+          <text class="dg-mono-dim" x="958" y="161" text-anchor="end">无对象名 · hit 空</text>
+
+          <line class="dg-line" x1="720" y1="275" x2="748" y2="275"/>
+          <line class="dg-line" x1="748" y1="253" x2="748" y2="289"/>
+          <line class="dg-line" x1="748" y1="253" x2="780" y2="253"/>
+          <line class="dg-line" x1="748" y1="289" x2="780" y2="289"/>
+          <rect class="dg-box" x="780" y="240" width="190" height="26" stroke-dasharray="4 4"/>
+          <text class="dg-mono-dim" x="792" y="257">8.4</text>
+          <text class="dg-mono-dim" x="958" y="257" text-anchor="end">旧 harness</text>
+          <rect class="dg-box" x="780" y="276" width="190" height="26" stroke-dasharray="4 4"/>
+          <text class="dg-mono-dim" x="792" y="293">8.3</text>
+          <text class="dg-mono-dim" x="958" y="293" text-anchor="end">旧 harness</text>
+
+          <text class="dg-mono-dim" x="24" y="352">跨版本只比事件语义与会话文件集合；9.2+ 才有 lv_obj_set_name，9.1 / 8.x 的对象名与指针 hit 为空。</text>
+        </svg>
+      </div>
+      <figcaption id="adapter-figcap">适配器只暴露输入、<span class="mono">tick</span>、framebuffer、PNG、对象遍历与 <span class="mono">module_base</span>。9.x 与 8.x 的输入驱动 API 不同，但协议与证据格式相同；因此跨版本不比较像素。</figcaption>
+    </figure>
   </section>
 
   <!-- 09 · 关机 -->
