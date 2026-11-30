@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>LVGL Verify Loop · 架构与环境证据</title>
+<meta name="description" content="LVGL Verify Loop 的架构说明：真实 headless LVGL 宿主、场景回放、会话证据与检视台；用一次 55 帧真实会话逐层解剖。">
+<link rel="stylesheet" href="architecture.css">
+</head>
+<body>
+<div class="paper-noise" aria-hidden="true"></div>
+
+<header class="masthead">
+  <a class="brand" href="#top" aria-label="回到页首">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">LVGL Verify Loop</span>
+    <span class="brand-sub">架构说明 · v0.2.3</span>
+  </a>
+  <nav class="masthead-nav" aria-label="页内目录">
+    <a href="#stack">分层</a>
+    <a href="#loop">回环</a>
+    <a href="#pipeline">一帧</a>
+    <a href="#evidence">证据</a>
+    <a href="#inspect">检视</a>
+    <a href="#truth">真源</a>
+    <a href="#versions">多版本</a>
+  </nav>
+  <span class="masthead-meta" id="masthead-meta">coffee · 9.6.0 · 55 帧</span>
+</header>
+
+<main id="top">
+
+  <!-- 01 · 封面：真值散落，工具只收集证据 -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-rule"></span>架构与环境证据 · 样本会话 <span class="mono">20261130-144115-04cf</span></p>
+        <h1 id="hero-title">
+          <span class="hero-line">界面写一次，</span>
+          <span class="hero-line">证据<em>读</em>三遍。</span>
+        </h1>
+        <p class="hero-deck">LVGL Verify Loop 不模拟你的界面。它编译真实的 C 应用，在无头宿主里用虚拟指针、按键与虚拟时钟跑一遍，把每一张保留帧、每一次命中、每一个回调地址写成会话证据——然后交回给你和 AI 阅读。工具从不说「通过」，它只说「这是第 31 帧」。</p>
+        <dl class="hero-facts">
+          <div><dt>单帧</dt><dd><span class="num">314–360</span> 个对象</dd></div>
+          <div><dt>全会话</dt><dd><span class="num">55</span> 张保留帧</dd></div>
+          <div><dt>记录方式</dt><dd>画面有变才写盘</dd></div>
+        </dl>
+        <p class="hero-caption">右侧是样本会话第 31 帧的真实输出；十字准星落在 <span class="mono">(502, 534)</span>，命中 <span class="mono">brew_button</span>。悬停画面可沿最小面积规则切换对象。</p>
+      </div>
+      <figure class="hero-stage" id="hero-stage" aria-label="样本会话第 31 帧，可悬停查看对象">
+        <img src="../media/architecture/shots/031.webp" width="800" height="600" alt="coffee 应用第 31 帧：首页轮播停在冷萃，开始萃取按钮等待点击。">
+        <div class="hero-overlay" aria-hidden="true">
+          <span class="hit-cross" style="--x:502;--y:534"></span>
+          <span class="hit-tag">hit · brew_button</span>
+          <span class="hero-hud mono">F031 · T+14 269 ms</span>
+        </div>
+        <span class="stage-corner tl" aria-hidden="true"></span>
+        <span class="stage-corner tr" aria-hidden="true"></span>
+        <span class="stage-corner bl" aria-hidden="true"></span>
+        <span class="stage-corner br" aria-hidden="true"></span>
+        <figcaption><span class="mono">frames/000031.png</span> · <span class="mono">objects.ndjson</span> 第 31 行</figcaption>
+      </figure>
+    </div>
+    <div class="hero-strip" role="list" aria-label="一次会话留下的证据体积">
+      <div role="listitem"><span class="strip-k">frames/</span><span class="strip-v">55 张 PNG</span><span class="strip-n">3.99 MiB</span></div>
+      <div role="listitem"><span class="strip-k">objects.ndjson</span><span class="strip-v">55 行快照</span><span class="strip-n">3.95 MiB</span></div>
+      <div role="listitem"><span class="strip-k">timeline.ndjson</span><span class="strip-v">149 条事件</span><span class="strip-n">21 KiB</span></div>
+      <div role="listitem"><span class="strip-k">frame_diffs.ndjson</span><span class="strip-v">54 次比较</span><span class="strip-n">13 KiB</span></div>
+      <div role="listitem"><span class="strip-k">manifest.json</span><span class="strip-v">94 条回执</span><span class="strip-n">11 KiB</span></div>
+      <div role="listitem"><span class="strip-k">engine.log</span><span class="strip-v">应用自己的 print</span><span class="strip-n">840 B</span></div>
+    </div>
+  </section>
+
+  <!-- 02 · 分层总图 -->
+  <section class="chapter" id="stack" aria-labelledby="stack-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 01</span>分层</p>
+      <h2 id="stack-title">三个人，各说各话；一条协议让它们闭嘴。</h2>
+      <p class="chapter-deck">人只写 <span class="mono">user/app/**/*.c</span>；Python 负责调度、读数、生成网页；C engine 独占 LVGL 与录帧。三层之间只有一个入口：stdin/stdout 上的行协议，每条命令和回执共享同一个 <span class="mono">seq</span>。没有第二套客户端，没有第二份真源。</p>
+    </header>
+
+    <figure class="stack-map" aria-labelledby="stack-figcap">
+      <div class="stack-layer" data-layer="human">
+        <div class="layer-head">
+          <span class="layer-id">H</span>
+          <div><h3>人</h3><p>写标准，最后验收。不看 pass/fail。</p></div>
+          <span class="layer-path mono">聊天 + 浏览器</span>
+        </div>
+        <ul class="layer-items">
+          <li><span class="mono">user/app/&lt;name&gt;/*.c</span><small>唯一源码真源；<span class="mono">void &lt;name&gt;_create(void)</span> 即应用</small></li>
+          <li><span class="mono">user/scenarios/*.json</span><small>输入序列与证据锚点，不是布局真源</small></li>
+          <li><span class="mono">user/bindings/&lt;app&gt;.json</span><small>业务描述、效果、评论；不改变应用行为</small></li>
+        </ul>
+      </div>
+
+      <div class="stack-connector" aria-hidden="true"><span>写</span></div>
+
+      <div class="stack-layer" data-layer="console">
+        <div class="layer-head">
+          <span class="layer-id">P</span>
+          <div><h3>Python 控制层 <span class="mono layer-pkg">console/</span></h3><p>CLI、网页、只读报告共用同一批对象。</p></div>
+          <span class="layer-path mono">28.9k 行 · 仅标准库</span>
+        </div>
+        <div class="layer-split">
+          <div class="split-col">
+            <h4>调度与构建</h4>
+            <ul>
+              <li><b>Runtime</b><small>一个 engine 进程 = 一次会话；维护 seq</small></li>
+              <li><b>BuildPlan</b><small>auto / source / prebuilt；复用 build/lvgl_&lt;ver&gt;/</small></li>
+              <li><b>engine_link</b><small>子进程管道、回执、超时</small></li>
+            </ul>
+          </div>
+          <div class="split-col">
+            <h4>阅读与呈现</h4>
+            <ul>
+              <li><b>session_index</b><small>CLI --json 与报告的唯一索引</small></li>
+              <li><b>Recording</b><small>只读回放；annotations 是唯一写入口</small></li>
+              <li><b>web/</b><small>HTTP 外观；live 与 replay 分开走</small></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack-connector proto" aria-hidden="true">
+        <span class="proto-label">lvgl-verify-loop-engine-v1</span>
+        <span class="proto-rows mono">&lt;seq&gt; pointer down 502 534 &nbsp;→&nbsp; {"seq":516,"ok":true,"frames":55,"t_ms":14698,"hit":"brew_button"}</span>
+      </div>
+
+      <div class="stack-layer" data-layer="engine">
+        <div class="layer-head">
+          <span class="layer-id">C</span>
+          <div><h3>C engine <span class="mono layer-pkg">engine/</span></h3><p>唯一接触 LVGL 的地方；其余部分只认 adapter.h。</p></div>
+          <span class="layer-path mono">4.5k 行 · lvgl_engine.exe</span>
+        </div>
+        <ul class="layer-items cols4">
+          <li><span>core/</span><small>main · protocol · session · timeline · window</small></li>
+          <li><span>render/</span><small>capture · frame_* · objects · png_writer</small></li>
+          <li><span>adapter/</span><small>adapter_9x.c / adapter_8x.c / lv_conf.h</small></li>
+          <li><span>third_party/</span><small>zlib · libpng · FreeType</small></li>
+        </ul>
+      </div>
+
+      <div class="stack-connector slim" aria-hidden="true"><span>只从这里 include LVGL</span></div>
+
+      <div class="stack-layer stack-lvgl" data-layer="lvgl">
+        <div class="layer-head">
+          <span class="layer-id">V</span>
+          <div><h3>LVGL 源码与宿主 SDK</h3><p>同一份适配源码，六个版本号。</p></div>
+          <span class="layer-path mono">engine/lvgl/&lt;v&gt; · dist/lvgl/&lt;v&gt;/</span>
+        </div>
+        <ul class="version-chips" aria-label="支持的 LVGL 版本">
+          <li class="current">9.6<i>默认</i></li><li>9.5</li><li>9.4<i>设备基线</i></li><li class="legacy">9.1</li><li class="legacy">8.4</li><li class="legacy">8.3</li>
+        </ul>
+      </div>
+      <figcaption id="stack-figcap">总图按「谁拥有真源」分层，不按目录分层。<span class="mono">user/app/**/*.c</span> 编译进 engine；Python 不参与渲染；LVGL 只被 adapter 看见。</figcaption>
+    </figure>
+  </section>
+
+  <!-- 03 · 回环：一次运行的 11 步 -->
+  <section class="chapter chapter-loop" id="loop" aria-labelledby="loop-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 02</span>回环</p>
+      <h2 id="loop-title">一次运行，十一次交接。</h2>
+      <p class="chapter-deck">下面是 <span class="mono">Runtime.start()</span> 到 <span class="mono">stop()</span> 的真实路径。左侧是动作，右侧是它唯一落地的文件或回执——没有第三条记录渠道。</p>
+    </header>
+
+    <div class="loop-wrap">
+      <ol class="loop-steps" aria-label="一次运行的步骤">
+        <li><span class="step-k">写</span><p>人改 <span class="mono">user/app/*.c</span>，场景 JSON 锚定要看的帧</p></li>
+        <li><span class="step-k">选</span><p><span class="mono">BuildPlan</span> 按 auto 选源码或预编译，写 <span class="mono">build.log</span> 第一行</p></li>
+        <li><span class="step-k">建</span><p>CMake/Ninja 或 gcc 编出 <span class="mono">lvgl_engine.exe</span>；目录名即版本 token</p></li>
+        <li><span class="step-k">起</span><p><span class="mono">Runtime</span> 拉起进程，读 <span class="mono">ready</span>：协议、版本、显示、能力、module_base</p></li>
+        <li><span class="step-k">跑</span><p><span class="mono">app_create()</span> 依 <span class="mono">LVGL_VERIFY_LOOP_DEMO</span> 选应用变体；首帧在 ready 前 drain</p></li>
+        <li><span class="step-k">喂</span><p>pointer / key / encoder / tick / wait 逐条写入 stdin，各带 seq</p></li>
+        <li><span class="step-k">刷</span><p>每次 tick：<span class="mono">lv_tick_inc → lv_timer_handler → lv_refr_now</span>，然后录制一帧</p></li>
+        <li><span class="step-k">记</span><p>有变化才写 PNG、timeline、diff、objects；<span class="mono">frame_no</span> 连续</p></li>
+        <li><span class="step-k">锚</span><p><span class="mono">mark</span> 在 timeline 打点；<span class="mono">snapshot</span> 另存命名 PNG</p></li>
+        <li><span class="step-k">收</span><p><span class="mono">quit</span> → 等编码 drain → 写 timeline <span class="mono">end</span> 与最终 manifest</p></li>
+        <li><span class="step-k">读</span><p>CLI、报告、网页经 <span class="mono">session_index</span> / <span class="mono">Recording</span> 读同一份证据</p></li>
+      </ol>
+
+      <div class="loop-rail" aria-hidden="true">
+        <svg viewBox="0 0 40 640" preserveAspectRatio="none" aria-hidden="true">
+          <path class="rail-path" d="M20 4 V636" />
+          <path class="rail-flow" d="M20 4 V636" />
+        </svg>
+        <span class="rail-label mono">11 次交接 · 1 条协议 · 1 份证据</span>
+      </div>
+
+      <div class="loop-side">
+        <div class="side-card">
+          <h4>命令集不是多文件</h4>
+          <p><span class="mono">ready</span> 回执里的 <b>capabilities</b> 决定后续：录制会话多出 <span class="mono">record</span>。回执永远带 <span class="mono">frames</span>、<span class="mono">t_ms</span>、<span class="mono">truncated</span>，错误带 <span class="mono">code</span> 与 <span class="mono">message</span>。</p>
+          <pre class="code-block"><code>{"ready":true,"seq":0,"protocol":"lvgl-verify-loop-engine-v1",
+ "lvgl":"9.6.0","display":{"width":800,"height":600,"format":"XRGB8888"},
+ "mode":"headless","inputs":["real","virtual"],"adapter":"9x",
+ "capabilities":["pointer","key","encoder","tick","wait","snapshot","mark","record"],
+ "module_base":"0x400000"}</code></pre>
+        </div>
+        <div class="side-card quiet">
+          <h4>三条边界</h4>
+          <ul class="rules">
+            <li><b>不改已装 LVGL</b><small>要改就放 unified diff 到 <span class="mono">engine/lvgl/patches/&lt;v&gt;/</span></small></li>
+            <li><b>不静默重建</b><small><span class="mono">--no-build</span> 遇到旧 engine 直接报错</small></li>
+            <li><b>不写 pass/fail</b><small>抽样 94 条回执只记 ok 与 frame_no，不判定画面</small></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · 一帧 -->
+  <section class="chapter" id="pipeline" aria-labelledby="pipe-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 03</span>一帧</p>
+      <h2 id="pipe-title">一张帧，五个读者。</h2>
+      <p class="chapter-deck">帧写入后，同一份 framebuffer 被五条互不干扰的路径消费：PNG、timeline、diff、objects、live 预览。它们是严格只读的快照；任何「查询对象」「设置属性」在这里都不存在。</p>
+    </header>
+
+    <figure class="pipeline" aria-labelledby="pipe-figcap">
+      <div class="pipe-input">
+        <span class="pipe-tag mono">每次 tick / 每次等待步长 16 ms</span>
+        <ol class="pipe-clock">
+          <li><i>1</i><span class="mono">lv_tick_inc(16)</span><small>虚拟时间前进</small></li>
+          <li><i>2</i><span class="mono">lv_timer_handler()</span><small>动画与定时器</small></li>
+          <li><i>3</i><span class="mono">lv_refr_now()</span><small>脏区刷新</small></li>
+          <li><i>4</i><span class="mono">session_refresh_frame()</span><small>进入录制</small></li>
+        </ol>
+      </div>
+      <div class="pipe-gate">
+        <div class="gate-box">
+          <span class="gate-k">changed-only</span>
+          <p>与上一张<b>保留帧</b>逐像素比 RGB；<br>阈值默认 10。<b>完全相同</b>直接返回。</p>
+          <span class="gate-mono mono">rgb_equal &amp;&amp; !frame_written</span>
+        </div>
+        <p class="gate-note">样本会话说服力在这：54 次比较里 <b>36 次</b>变化面积低于 0.1%。其中 17 次只动了右上角时钟的一小格；另一些是萃取进度弧的微移。它们仍然保留，因为像素确实变了——changed-only 只跳过完全相同的帧。</p>
+      </div>
+      <div class="pipe-fan">
+        <article class="pipe-out">
+          <h4>PNG</h4>
+          <p class="mono">frames/000031.png</p>
+          <p>libpng 编码；默认异步，停止时 drain。首帧在 ready 前完成。</p>
+          <span class="out-v">55 个文件 · 3.99 MiB</span>
+        </article>
+        <article class="pipe-out">
+          <h4>timeline.ndjson</h4>
+          <p class="mono">frame · input · wait · mark · snapshot · end</p>
+          <p>带 t_ms 与 frame_no 的顺序日志，是回放与检视台的骨架。</p>
+          <span class="out-v">149 行</span>
+        </article>
+        <article class="pipe-out">
+          <h4>frame_diffs.ndjson</h4>
+          <p class="mono">bbox · changed_px · changed_ratio</p>
+          <p>与保留帧比较的结果，用来快速定位「哪一块真的动了」。</p>
+          <span class="out-v">54 行</span>
+        </article>
+        <article class="pipe-out accent">
+          <h4>objects.ndjson</h4>
+          <p class="mono">path · klass · rect · visible · events[]</p>
+          <p>每帧约 314–360 个对象；每个事件带 dsc 事件码、回调地址与 module_base。</p>
+          <span class="out-v">55 行 · 3.95 MiB</span>
+        </article>
+        <article class="pipe-out">
+          <h4>live.rgba</h4>
+          <p class="mono">GET /api/live/stream</p>
+          <p>不录制的测试跑法；不写 frames/timeline/diff，只留临时原始帧流。</p>
+          <span class="out-v">仅 live</span>
+        </article>
+      </div>
+      <figcaption id="pipe-figcap">五条出口共享同一份 framebuffer，但写入时机不同：diff 在编码前比较，objects 只对保留帧遍历一次，live 直接覆盖写。</figcaption>
+    </figure>
+
+    <div class="objects-explainer">
+      <div class="oe-copy">
+        <h3>对象的只读解剖</h3>
+        <p>对象快照里，每个对象以树路径标识。名字是用户给的，缺失时只剩 <span class="mono">lv_obj#NN</span>。事件回调只有运行时地址——地址要靠 <span class="mono">module_base</span> 重基、再用 <span class="mono">addr2line</span> 回溯到 C 符号。工具从不实时查询对象树；它只在帧落盘时遍历一次。</p>
+        <div class="oe-chain" aria-label="符号回溯链路">
+          <span class="mono">0x42fae0</span><span class="arrow">− module_base</span><span class="mono">0x2fae0</span><span class="arrow">addr2line -f -C</span><span class="mono accent-text">brew_event_cb</span><span class="mono">coffee_home.c:70</span>
+        </div>
+      </div>
+      <div class="oe-record" aria-label="第 31 帧 brew_button 的对象快照">
+        <div class="oe-record-head"><span class="mono">objects.ndjson · frame 31 · 第 122 号对象</span><span class="pill">只读</span></div>
+        <pre class="code-block tight"><code>{"i":122,"parent":101,
+ "path":"lv_obj#0/lv_obj#44/lv_obj#45/lv_obj#101/brew_button",
+ "klass":"lv_obj","rect":[427,509,122,48],"visible":true,
+ "name":"brew_button","text":null,"value":null,"checked":null,
+ "events":[{"code":10,"code_name":"LV_EVENT_CLICKED",
+            "cb":"0x42fae0","user_data":"0x0"}]}</code></pre>
+        <dl class="oe-annot">
+          <div><dt>path</dt><dd>父链可回溯到屏幕根；兄弟是 <span class="mono">customize_button</span></dd></div>
+          <div><dt>rect</dt><dd>己与容器同单位；容器 <span class="mono">lv_obj#101</span> 为 444×284</dd></div>
+          <div><dt>events</dt><dd>dsc 里的真实注册，不是「期望」</dd></div>
+          <div><dt>cb</dt><dd>0x42fae0 → <span class="mono">brew_event_cb</span> · <span class="mono">coffee_home.c:70</span></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · 证据解剖（粘性大图） -->
+  <section class="chapter chapter-evidence" id="evidence" aria-labelledby="ev-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 04</span>证据</p>
+      <h2 id="ev-title">会话不是一个文件夹，是一张按帧对齐的账本。</h2>
+      <p class="chapter-deck">拖动滑块或悬停帧条，同一时刻的帧、输入、对象、diff 与日志会一起切换。右边这张档案会一直跟着你——它展示「一次点击如何穿越五份文件」，不是五份文件各自在说什么。</p>
+    </header>
+
+    <div class="evidence-wrap">
+      <div class="evidence-contents">
+        <section class="ev-block" data-frame="1">
+          <p class="ev-note"><span class="mono">t = 0 ms</span> · 首帧</p>
+          <h3>开场：314 个对象，17 个有名字</h3>
+          <p>屏幕根下挂载首页，轮播已渲染 12 张饮品卡。此时没有输入发生；帧在 <span class="mono">ready</span> 前就已经落盘，所以 AI 可以断言「启动状态」。</p>
+          <ul class="evidence-files">
+            <li><b>timeline</b><span class="mono">frame 1 · t 0</span></li>
+            <li><b>diff</b><span>无（前一张不存在）</span></li>
+            <li><b>objects</b><span>314 个 · 56 个命名</span></li>
+          </ul>
+        </section>
+        <section class="ev-block" data-frame="2">
+          <p class="ev-note"><span class="mono">t = 1 006 ms</span> · 最小变化</p>
+          <h3>一次点击，只留下 145 个像素</h3>
+          <p>本帧记录了 <span class="mono">pointer up 526 203</span>（命中 <span class="mono">drink_card_6</span>），但相对上一张保留帧，唯一越阈值的是右上角时钟：145 个像素，bbox 仅 12×16。changed-only 的判断对象是像素，不是事件——输入可以在没有可见结果时被记录，也可以带来只有几个像素的结果。</p>
+          <ul class="evidence-files">
+            <li><b>diff</b><span>145 px · 0.0302% · 阈值 10</span></li>
+            <li><b>input</b><span class="mono">pointer up 526 203 · seq 33</span></li>
+            <li><b>objects</b><span>314 个 · 56 个命名</span></li>
+          </ul>
+        </section>
+        <section class="ev-block" data-frame="20">
+          <p class="ev-note"><span class="mono">t = 8 960 ms</span> · 模态对话框出现</p>
+          <h3>恢复默认：一次全屏覆盖</h3>
+          <p>点击 <span class="mono">setting_reset</span> 后遮罩出现，本帧 diff 达到 82.92%（398 031 像素）——这是会话里最大的两次变化之一。本帧 322 个对象、24 个屏内命名对象，两个按钮都带真实回调：<span class="mono">reset_cancel_cb</span> 与 <span class="mono">reset_confirm_cb</span>。</p>
+          <ul class="evidence-files">
+            <li><b>input</b><span class="mono">click setting_reset (705,558)</span></li>
+            <li><b>objects</b><span class="mono">modal_scrim · reset_cancel · reset_confirm</span></li>
+            <li><b>diff</b><span>82.92% · 398 031 px</span></li>
+          </ul>
+        </section>
+        <section class="ev-block" data-frame="31">
+          <p class="ev-note"><span class="mono">t = 14 269 ms</span> · 命中测试</p>
+          <h3>「开始萃取」：被最小面积接住</h3>
+          <p>点在 <span class="mono">(502, 534)</span>，位于 <span class="mono">brew_button</span> 的 122×48 矩形内。指针回执写着 <span class="mono">hit: brew_button</span>，同时三分支对象档案给出完整父链、事件码与符号。</p>
+          <ul class="evidence-files">
+            <li><b>input</b><span class="mono">pointer down 502 534 · seq 516</span></li>
+            <li><b>objects</b><span class="mono">317 个 · 56 命名 · 17 屏内</span></li>
+            <li><b>engine.log</b><span class="mono">[coffee] brew start drink=9</span>（下一帧）</li>
+          </ul>
+        </section>
+        <section class="ev-block" data-frame="32">
+          <p class="ev-note"><span class="mono">t = 14 763 ms</span> · 事件的结果</p>
+          <h3>萃取浮层接管屏幕</h3>
+          <p>点击生效后浮层出现，对象数从 317 涨到 360；diff 覆盖 55.22%。同名对象在两个帧里共享 <span class="mono">path</span>，但父链末端的容器变了——这正是「按帧快照」而不是「实时树」的意义。</p>
+          <ul class="evidence-files">
+            <li><b>objects</b><span>360 个 · 59 命名 · 19 屏内</span></li>
+            <li><b>diff</b><span>265 064 px · bbox 全屏</span></li>
+            <li><b>log</b><span><span class="mono">[coffee] brew start</span> 已写</span></li>
+          </ul>
+        </section>
+        <section class="ev-block" data-frame="55">
+          <p class="ev-note"><span class="mono">t = 18 591 ms</span> · 收尾</p>
+          <h3>最后一帧之后，还有一条 end</h3>
+          <p>浮层仍在；timeline 在 <span class="mono">t = 18 657 ms</span> 写下 <span class="mono">end</span>，带帧数 55 与截断状态。manifest 记录 94 条回执，全部为 ok——但工具不给结论，结论由人给。</p>
+          <ul class="evidence-files">
+            <li><b>timeline</b><span class="mono">end · frame_count 55</span></li>
+            <li><b>manifest</b><span class="mono">status: ok · 55 帧 · 94 checks</span></li>
+            <li><b>engine</b><span class="mono">sha256 9053c7… · base 0x400000</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="evidence-stage" aria-label="按帧联动的证据查看器">
+        <div class="stage-toolbar">
+          <div class="stage-id">
+            <span class="stage-f mono" id="ev-f">帧 31</span>
+            <span class="stage-t mono" id="ev-t">T+14 269 ms</span>
+          </div>
+          <div class="stage-modes" role="group" aria-label="叠加显示">
+            <button type="button" class="mode-btn is-on" data-overlay="objects">对象框</button>
+            <button type="button" class="mode-btn" data-overlay="diff">变化块</button>
+            <button type="button" class="mode-btn" data-overlay="none">原图</button>
+          </div>
+        </div>
+        <div class="stage-screen" id="ev-screen">
+          <img id="ev-img" src="../media/architecture/shots/031.webp" width="800" height="600" alt="会话第 31 帧">
+          <canvas id="ev-canvas" width="800" height="600" role="img" aria-label="对象矩形与变化区域叠加"></canvas>
+          <span class="stage-live mono" id="ev-tag">objects.ndjson</span>
+        </div>
+        <div class="stage-scrub">
+          <input type="range" id="ev-range" min="1" max="55" value="31" step="1" aria-label="帧号">
+          <div class="scrub-ticks" id="ev-ticks" aria-hidden="true"></div>
+        </div>
+        <div class="frame-ribbon" id="ev-ribbon" role="listbox" aria-label="全部保留帧" tabindex="0"></div>
+        <div class="stage-ledger">
+          <div class="ledger-col">
+            <h5>本帧输入</h5>
+            <ul id="ev-inputs"></ul>
+          </div>
+          <div class="ledger-col">
+            <h5>本帧对象</h5>
+            <p class="ledger-stats" id="ev-objs">317 个对象 · 56 个命名 · 17 个屏内</p>
+            <button type="button" class="hot-btn" id="ev-hot" aria-expanded="false">看屏内对象 <span>↓</span></button>
+            <ul class="hot-list" id="ev-hotlist"></ul>
+          </div>
+          <div class="ledger-col">
+            <h5>本帧差异</h5>
+            <dl class="diff-facts" id="ev-diff"></dl>
+          </div>
+        </div>
+        <p class="stage-hint">键盘 <kbd>[</kbd> <kbd>]</kbd> 或 <kbd>←</kbd> <kbd>→</kbd> 逐帧；点帧条任意帧跳转。数值读自 <span class="mono">timeline.ndjson</span>、<span class="mono">frame_diffs.ndjson</span>、<span class="mono">objects.ndjson</span>。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 06 · 检视台 -->
+  <section class="chapter chapter-inspect" id="inspect" aria-labelledby="ins-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 05</span>检视</p>
+      <h2 id="ins-title">只读的证据，加一层可写的业务描述。</h2>
+      <p class="chapter-deck">会话落盘后，网页端打开检视台。两种标注互斥：普通标注只画画面；事件标注点选对象，写业务描述、效果与评论。真正的回调由符号解析补上；解析不到时只留地址，不猜。</p>
+    </header>
+
+    <div class="inspect-layout">
+      <figure class="inspect-figure">
+        <img src="../media/architecture/shots/032.webp" width="800" height="600" alt="会话第 32 帧，萃取遮罩上，检视台可点选对象。">
+        <div class="pickbox" aria-hidden="true" style="--x:371;--y:470;--w:140;--h:44"><span>brew_cancel</span></div>
+        <figcaption><span class="mono">frames/000032.png · 第 32 帧</span></figcaption>
+      </figure>
+
+      <div class="inspect-panel" aria-label="事件标注卡片示意">
+        <div class="ip-head">
+          <span class="ip-name">brew_cancel</span>
+          <span class="ip-class mono">lv_obj</span>
+          <span class="ip-status">ok</span>
+        </div>
+        <p class="ip-path mono">lv_obj#0/lv_obj#316/lv_obj#318/brew_cancel</p>
+        <div class="ip-box">
+          <p class="ip-k">绑定</p>
+          <p class="ip-v"><span class="mono">LV_EVENT_CLICKED</span> → <span class="mono">cancel_event_cb</span></p>
+          <p class="ip-file mono">user/app/coffee/coffee_brew.c:298</p>
+        </div>
+        <div class="ip-field">
+          <span class="ip-label">业务描述（给 AI）</span>
+          <p>取消当前萃取并返回首页；冷却中的状态要保留。</p>
+        </div>
+        <div class="ip-field">
+          <span class="ip-label">效果</span>
+          <p>浮层消失，机器状态回到待机，engine.log 打印取消行。</p>
+        </div>
+        <div class="ip-comment">
+          <span class="ip-label">评论 · 第 2 轮</span>
+          <p>「取消」在中文界面里别写成「停止」。</p>
+        </div>
+        <div class="ip-foot">
+          <span class="mono">user/bindings/coffee.json</span>
+          <span>会话快照 <span class="mono">bindings.json</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="inspect-rules">
+      <article><h4>状态是算出来的</h4><p><span class="mono">ok</span> · <span class="mono">stale_anchor</span> · <span class="mono">event_gone</span> · <span class="mono">unbound</span>。绑定锚点是对象 path + 事件名；对象不在了就是 stale，事件没注册就是 gone。</p></article>
+      <article><h4>两种标注，一个画布</h4><p><kbd>Tab</kbd> 切换；普通标注只画画面，事件标注只写文字。正因互斥，白板永远不覆盖对象命中框。</p></article>
+      <article><h4>live 期间只读</h4><p>live 测试或录制时，两种标注都禁用；标注、白板、绑定写入一律返回 <span class="mono">409 live_active</span>。证据不能被事后篡改。</p></article>
+    </div>
+  </section>
+
+  <!-- 07 · 真源与构建 -->
+  <section class="chapter chapter-truth" id="truth" aria-labelledby="truth-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 06</span>真源</p>
+      <h2 id="truth-title">没有注册表，只有目录约定。</h2>
+      <p class="chapter-deck">应用由目录自动发现：目录里有 <span class="mono">void &lt;name&gt;_create(void)</span> 就是应用。构建自动生成 <span class="mono">app_registry.inc</span>；想加应用，只需要新建目录，不需要编辑任何中心表。</p>
+    </header>
+
+    <div class="truth-grid">
+      <div class="truth-decl" aria-label="自动发现的应用列表">
+        <div class="td-head"><span class="mono">user/app/</span><span>10 个应用变体</span></div>
+        <ul class="app-list">
+          <li class="flagship"><span class="mono">coffee/</span><span>首页、萃取、养护、设置</span><i>3 319 行 C</i></li>
+          <li><span class="mono">zombie_cannon/</span><span>游戏</span></li>
+          <li><span class="mono">xiaohongshu/</span><span>信息流</span></li>
+          <li><span class="mono">perf_monitor/</span><span>性能面板</span></li>
+          <li><span class="mono">sift_watch/</span><span>设备导出靶子</span></li>
+          <li><span class="mono">spectrum/</span><span>频谱</span></li>
+          <li><span class="mono">objects_probe/</span><span>对象快照靶子</span></li>
+          <li><span class="mono">test_ui/</span><span>集成测试靶子</span></li>
+          <li><span class="mono">textarea_evidence/</span><span>集成测试靶子</span></li>
+          <li><span class="mono">intro/</span><span>默认介绍页与模板</span></li>
+        </ul>
+      </div>
+
+      <div class="truth-flow">
+        <div class="flow-row">
+          <span class="flow-k">1</span>
+          <div><p>扫描 <span class="mono">user/app/**/*.c</span>，找入口符号</p><span class="mono flow-code">void coffee_create(void)</span></div>
+        </div>
+        <div class="flow-row">
+          <span class="flow-k">2</span>
+          <div><p>生成注册表，不维护名字表</p><span class="mono flow-code">user/app/app_registry.inc</span></div>
+        </div>
+        <div class="flow-row">
+          <span class="flow-k">3</span>
+          <div><p>engine 读环境变量选变体</p><span class="mono flow-code">LVGL_VERIFY_LOOP_DEMO=coffee</span></div>
+        </div>
+        <div class="flow-row">
+          <span class="flow-k">4</span>
+          <div><p>找不到时取注册表第一项；开发树是 coffee，发布包只有 intro</p><span class="mono flow-code">app_registry.inc[0]</span></div>
+        </div>
+        <div class="registry-note">
+          <span class="mono">/* Generated by console/appmgr/discovery.py; do not edit. */</span>
+          <p>生成的注册表明确标注不手改。想改名？改目录与入口符号，别的都不动。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="build-modes" aria-labelledby="build-title">
+      <h3 id="build-title">三种构建方式，第一行写在 <span class="mono">build.log</span></h3>
+      <div class="build-cards">
+        <article>
+          <h4>auto <span class="pill">默认</span></h4>
+          <p>有 <span class="mono">engine/lvgl/&lt;v&gt;/</span> 走源码，否则有宿主 SDK 走预编译。</p>
+          <p class="needs">需要：GCC；源码模式另需 CMake 3.20+ 与 Ninja</p>
+        </article>
+        <article>
+          <h4>source</h4>
+          <p>配置并编译 <span class="mono">engine/</span> 与用户应用，链接 LVGL 源码。</p>
+          <p class="needs">需要：CMake · Ninja · GCC · zlib/libpng 源码</p>
+        </article>
+        <article>
+          <h4>prebuilt</h4>
+          <p>只编译用户应用，链接 <span class="mono">dist/lvgl/&lt;v&gt;/</span> 的静态库。</p>
+          <p class="needs">需要：GCC（版本与 SDK manifest 一致，当前 15.2.0）</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 · 多版本与边界 -->
+  <section class="chapter chapter-versions" id="versions" aria-labelledby="ver-title">
+    <header class="chapter-head">
+      <p class="chapter-tag"><span>§ 07</span>多版本</p>
+      <h2 id="ver-title">六个版本号，一份适配源码。</h2>
+      <p class="chapter-deck">engine 的其余部分只认 <span class="mono">adapter.h</span>；只有 <span class="mono">adapter_9x.c</span> / <span class="mono">adapter_8x.c</span> 能 <span class="mono">#include</span> LVGL。跨版本比较事件语义与文件集合，不比较像素。</p>
+    </header>
+
+    <div class="version-table-wrap">
+      <table class="version-table">
+        <caption class="visually-hidden">支持版本与能力</caption>
+        <thead>
+          <tr><th scope="col">版本</th><th scope="col">角色</th><th scope="col">对象命名</th><th scope="col">指针命中名</th><th scope="col">intro 应用</th><th scope="col">用途</th></tr>
+        </thead>
+        <tbody>
+          <tr class="row-current"><th scope="row">9.6</th><td>默认宿主</td><td>有</td><td>有</td><td>有</td><td>日常开发与预览</td></tr>
+          <tr><th scope="row">9.5</th><td>宿主</td><td>有</td><td>有</td><td>有</td><td>向后兼容验证</td></tr>
+          <tr><th scope="row">9.4</th><td>设备基线</td><td>有</td><td>有</td><td>有</td><td>SiFli 导出基线</td></tr>
+          <tr class="row-legacy"><th scope="row">9.1</th><td>旧事件语义</td><td>无</td><td>空</td><td>无</td><td>只比事件语义</td></tr>
+          <tr class="row-legacy"><th scope="row">8.4</th><td>旧事件语义</td><td>无</td><td>空</td><td>无</td><td>旧 harness</td></tr>
+          <tr class="row-legacy"><th scope="row">8.3</th><td>旧事件语义</td><td>无</td><td>空</td><td>无</td><td>旧 harness</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="version-notes">
+      <div>
+        <h3>适配器只暴露这些</h3>
+        <p><span class="mono">pointer</span> / <span class="mono">key</span> / <span class="mono">encoder</span> 输入，<span class="mono">tick</span> 与 <span class="mono">timer_handler</span>，framebuffer 读取、PNG 读写、对象遍历、<span class="mono">module_base</span>。9.x 用 <span class="mono">lv_indev_create</span>，8.x 用 <span class="mono">lv_indev_drv_*</span>；9.2+ 才有 <span class="mono">lv_obj_set_name</span>。</p>
+        <p class="muted">8.x / 9.1 的对象名恒为 <span class="mono">null</span>，指针回执的 <span class="mono">hit</span> 也是空；能读的只有 <span class="mono">hit_class</span> 与事件码。因此跨版本只比较事件语义与 session 文件集合。</p>
+      </div>
+      <div class="device-boundary">
+        <h3>设备导出边界</h3>
+        <dl>
+          <div><dt>SiFli</dt><dd><span class="mono">chip-adapt/sifli/export.py</span> 按 9.4 基线导出到 <span class="mono">exports/&lt;app&gt;/</span>；共享源码仍以 <span class="mono">user/app</span> 为唯一真源。</dd></div>
+          <div><dt>ESP32-C6</dt><dd>Arduino 构建、烧录与 Perf Tape 上位机只在开发树；发布 zip 不含固件。</dd></div>
+          <div><dt>发布包</dt><dd>只带 <span class="mono">intro</span> 一个应用；不带 Python、GCC、测试或维护脚本。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 · 关机 -->
+  <section class="coda" aria-labelledby="coda-title">
+    <p class="coda-tag">§ 08 · 关机</p>
+    <h2 id="coda-title">工具停在这里；判断从你开始。</h2>
+    <div class="coda-grid">
+      <p>没有 <b>pass</b>，没有 <b>fail</b>，没有 baseline，也没有 approval。会话证据是一份按帧对齐的物证清单：第几帧、哪个对象、哪个回调、哪块像素变了。验收标准留在对话里，由人给出。</p>
+      <p>你把 <span class="mono">user/app/**/*.c</span> 当作唯一真源；工具只保证一件事——你看到的每一帧，都是引擎真的画出来的。</p>
+    </div>
+    <div class="coda-sign">
+      <span class="mono">lvgl-verify-loop · v0.2.3 · win64</span>
+      <span class="mono">session 20261130-144115-04cf · coffee · LVGL 9.6.0 · 800×600</span>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    <p>本页的图像、数值与符号全部取自本仓库 <span class="mono">user/sessions/20261130-144115-04cf</span> 的真实录制：<span class="mono">frames/</span>、<span class="mono">timeline.ndjson</span>、<span class="mono">frame_diffs.ndjson</span>、<span class="mono">objects.ndjson</span>、<span class="mono">manifest.json</span>、<span class="mono">engine.log</span>。回调名由 <span class="mono">console/control/symbols.py</span> 以 <span class="mono">addr2line</span> 解析。</p>
+    <p class="colophon-meta"><span class="mono">docs/feature/architecture.html</span> · 工具架构说明 · 2026-11-30</p>
+  </footer>
+</main>
+
+<script src="../media/architecture/frames.js"></script>
+<script src="architecture.js"></script>
+</body>
+</html>
