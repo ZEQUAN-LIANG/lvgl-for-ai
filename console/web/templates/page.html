@@ -859,6 +859,7 @@ tr.is-jump:hover td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .stage img,
   .stage canvas { max-height: 56vh; }
 }
+{{INSPECT_STYLE}}
 </style>
 </head>
 <body>
@@ -874,6 +875,11 @@ tr.is-jump:hover td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   </form>
 {{APP_PICKER}}
   <button id="app-manage" class="manage-btn" type="button" aria-haspopup="dialog" aria-controls="app-manager">应用管理</button>
+  <div class="mode-seg header-modes" role="group" aria-label="标注方式">
+    <button type="button" data-mode-btn="draw" aria-pressed="true" title="普通标注（Tab）">普通标注</button>
+    <button type="button" data-mode-btn="event" aria-pressed="false" title="事件标注（Tab）">事件标注</button>
+  </div>
+  <button type="button" class="ghost-btn" data-help title="帮助（?）">帮助</button>
   <div class="record-controls" id="record-controls" data-live-state="stopped">
     <span class="record-state"><span class="record-dot" aria-hidden="true"></span><span id="live-status">未启动</span></span>
     <span class="mode-note" id="mode-note">回放模式</span>
@@ -900,6 +906,8 @@ const MODEL = {{MODEL_JSON}};
   // Injected from console/web/wire.py: one definition shared with the Python
   // encoder for the raw preview stream and the page heartbeat.
   const LIVE_WIRE = {{LIVE_WIRE_JSON}};
+
+{{INSPECT_LOGIC_JS}}
 
   const $ = function (id) { return document.getElementById(id); };
 
@@ -3160,7 +3168,9 @@ const MODEL = {{MODEL_JSON}};
     const nextMode = starting || running;
     const state = starting ? "starting" : running ? "running" : "stopped";
     liveTestMode = Boolean(test) && nextMode;
-    if (replayPanel) replayPanel.dataset.liveState = state;
+    if (replayPanel && replayPanel.dataset.liveState !== state) {
+      replayPanel.dataset.liveState = state;
+    }
     if (recordControls) {
       recordControls.dataset.liveState = state;
       recordControls.dataset.liveTest = liveTestMode ? "1" : "0";
@@ -3419,6 +3429,8 @@ const MODEL = {{MODEL_JSON}};
     }
   });
 {{APP_MANAGER_BINDINGS_JS}}
+
+{{INSPECT_JS}}
 
   bootLive();
   setInterval(refreshLive, 500);

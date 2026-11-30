@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from . import urls
+from .mode_policy import live_state_attr
 from .replay_model import ReplayModel
 from .wire import page_config
 
@@ -18,6 +19,10 @@ _APP_MANAGER_PARTIALS = {
     "{{APP_MANAGER_STATE_JS}}": "app_manager_state.js",
     "{{APP_MANAGER_ACTIONS_JS}}": "app_manager_actions.js",
     "{{APP_MANAGER_BINDINGS_JS}}": "app_manager_bindings.js",
+    "{{INSPECT_STYLE}}": "inspect.css",
+    "{{INSPECT_HTML}}": "inspect.html",
+    "{{INSPECT_LOGIC_JS}}": "inspect_logic.js",
+    "{{INSPECT_JS}}": "inspect.js",
 }
 
 
@@ -52,6 +57,7 @@ def render_page(
     apps: list[dict[str, Any]] | None = None,
     selected_app: str | None = None,
     page_error: dict[str, str] | None = None,
+    live_state: str | None = None,
 ) -> str:
     options = _render_options(sessions, selected_id)
     app_picker = _render_app_picker(apps or [], selected_app)
@@ -63,9 +69,13 @@ def render_page(
             f"{_text(page_error.get('message', ''))}</div>"
         )
     replay_html = _render_replay(
-        replay if replay is not None else ReplayModel.empty()
+        replay if replay is not None else ReplayModel.empty(),
+        live_state,
     )
     model_json = _model_json(replay)
+    replay_html = replay_html.replace(
+        "@@INSPECT_HTML@@", _partial("inspect.html")
+    )
     return (
         _template()
         .replace("{{SESSION_OPTIONS}}", options)
@@ -135,7 +145,7 @@ def _render_app_picker(
     )
 
 
-def _render_replay(model: ReplayModel) -> str:
+def _render_replay(model: ReplayModel, live_state: str | None = None) -> str:
     session_id = model.session_id
     manifest = model.manifest or {}
     frames = model.frames
@@ -169,8 +179,12 @@ def _render_replay(model: ReplayModel) -> str:
     slider_disabled = "" if has_frames else " disabled"
     step_disabled = "" if has_frames else " disabled"
 
+    can_event_mode = "1" if (model.recorded and model.object_frames) else "0"
+    recorded_attr = "1" if model.recorded else "0"
+    live_attr = live_state_attr(live_state)
+    expand_display = manifest.get("display") or {"width": 800, "height": 600}
     return f"""
-<section class="panel replay-panel" id="replay" data-session-id="{_attr(session_id)}" data-frame-count="{_attr(frame_count)}" data-has-frames="{1 if has_frames else 0}" data-live-state="stopped">
+<section class="panel replay-panel" id="replay" data-session-id="{_attr(session_id)}" data-frame-count="{_attr(frame_count)}" data-has-frames="{1 if has_frames else 0}" data-live-state="{_attr(live_attr)}" data-mode="draw" data-can-event="{can_event_mode}" data-recorded="{recorded_attr}" data-display-width="{_attr(expand_display.get("width"))}" data-display-height="{_attr(expand_display.get("height"))}">
   <div class="panel-head">
     <div class="panel-title">
       <span class="eyebrow">RECORD / REPLAY · 录制与回放</span>
@@ -197,6 +211,7 @@ def _render_replay(model: ReplayModel) -> str:
             </div>
             <div id="draw-layer" hidden><canvas id="draw-canvas" aria-label="标注画板"></canvas></div>
             <div class="overlay-layer" id="diff-layer" hidden></div>
+            @@INSPECT_HTML@@
           </div>
         </div>
         <div class="stage-hud">
@@ -541,13 +556,39 @@ def _model_json(replay: ReplayModel | None) -> str:
                 table[str(frame_no)] = row
         return table
 
+    object_frames = replay.object_frames if replay else []
+    bindings = replay.bindings if replay else {}
+    recorded = bool(replay.recorded) if replay else False
     model = {
         "sessionId": replay.session_id if replay else None,
         "frameCount": manifest.get("frame_count", 0) if replay else 0,
+        "display": (manifest.get("display") or {"width": 800, "height": 600}),
         "frames": frames,
         "diffs": by_frame(frame_diffs),
         "refDiffs": by_frame(reference_diffs),
         "notesCount": note_count,
+        "objectFrames": object_frames,
+        "hasFrames": bool(frames),
+        "recorded": recorded,
+        "canEventMode": bool(recorded and object_frames),
+        "bindings": {
+            "app": bindings.get("app"),
+            "business": bindings.get("business", ""),
+            "descriptions": bindings.get("descriptions", []),
+            "unbound": bindings.get("unbound", []),
+            "diff": bindings.get("diff", {}),
+            "canEdit": bindings.get("can_edit", False),
+        },
+        "objectsUrl": (
+            urls.objects_url(replay.session_id)
+            if replay and replay.session_id
+            else None
+        ),
+        "bindingsUrl": (
+            urls.bindings_url(replay.session_id)
+            if replay and replay.session_id
+            else None
+        ),
         "annotationsUrl": (
             urls.annotations_url(replay.session_id)
             if replay and replay.session_id

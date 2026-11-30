@@ -18,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 from web import DEFAULT_HOST, DEFAULT_PORT
+from web import launcher
 from web import webapp as web_server
 from scripts.tests.support import write_png_rgb
 from scripts.tests.web_support import SESSION_ID, WebHarness, make_web_session
@@ -581,12 +582,34 @@ class LauncherTest(unittest.TestCase):
         fake.serve_forever.side_effect = KeyboardInterrupt
         with (
             mock.patch.object(web_server, "create_server", return_value=fake),
-            mock.patch.object(web_server.webbrowser, "open") as open_browser,
+            mock.patch.object(
+                launcher, "open_page", return_value=True
+            ) as open_browser,
+            mock.patch.object(launcher, "spawn_browser", return_value=True),
+            mock.patch.object(launcher, "show_message"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             with self.assertRaises(KeyboardInterrupt):
                 web_server.serve(open_browser=True, **kwargs)
         return open_browser
+
+    def test_serve_reports_the_address_when_the_browser_does_not_open(
+        self,
+    ) -> None:
+        fake = mock.Mock()
+        fake.server_address = (DEFAULT_HOST, DEFAULT_PORT)
+        fake.serve_forever.side_effect = KeyboardInterrupt
+        with (
+            mock.patch.object(web_server, "create_server", return_value=fake),
+            mock.patch.object(launcher, "open_page", return_value=False),
+            mock.patch.object(launcher, "spawn_browser", return_value=False),
+            mock.patch.object(launcher, "show_message") as show,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                web_server.serve(open_browser=True)
+        show.assert_called_once()
+        self.assertIn("http://127.0.0.1:8765/", show.call_args.args[0])
 
     def test_serve_opens_page_with_app_query(self) -> None:
         open_browser = self._serve_with_mock(app="hello")

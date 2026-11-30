@@ -46,7 +46,8 @@ void protocol_ready(FILE * out, const char * protocol,
                     const char * lvgl_version, const char * lvgl_src,
                     unsigned width, unsigned height, const char * mode,
                     const char * adapter, long frames, long max_frames,
-                    bool truncated, const char * capabilities_json)
+                    bool truncated, const char * capabilities_json,
+                    const char * module_base)
 {
     fprintf(out,
             "{\"ready\":true,\"seq\":0,\"protocol\":\"%s\",\"lvgl\":\"%s\","
@@ -54,11 +55,12 @@ void protocol_ready(FILE * out, const char * protocol,
             "\"display\":{\"width\":%u,\"height\":%u,\"format\":\"XRGB8888\"},"
             "\"mode\":\"%s\",\"inputs\":[\"real\",\"virtual\"],"
             "\"capabilities\":%s,\"adapter\":\"%s\",\"frames\":%ld,"
-            "\"max_frames\":%ld,\"truncated\":%s}\n",
+            "\"max_frames\":%ld,\"truncated\":%s,\"module_base\":\"%s\"}\n",
             protocol, lvgl_version, lvgl_src != NULL ? lvgl_src : "", width,
             height, mode, capabilities_json != NULL ? capabilities_json : "[]",
             adapter != NULL ? adapter : "unknown", frames, max_frames,
-            truncated ? "true" : "false");
+            truncated ? "true" : "false",
+            module_base != NULL ? module_base : "0x0");
     fflush(out);
 }
 

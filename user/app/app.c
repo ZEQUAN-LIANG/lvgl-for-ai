@@ -4,9 +4,12 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 4
 #include "app_registry_lookup.h"
+#else
+void objects_probe_create(void);
 #endif
 
 void app_create(void)
@@ -29,6 +32,12 @@ void app_create(void)
     printf("[app] app=%s\n", app->name);
     app->create();
 #else
+    const char * requested = getenv("LVGL_VERIFY_LOOP_DEMO");
+    if(requested != NULL && strcmp(requested, "objects_probe") == 0) {
+        printf("[app] app=objects_probe (legacy harness)\n");
+        objects_probe_create();
+        return;
+    }
     printf("[app] app=none (LVGL < 9.4)\n");
 #endif
 }

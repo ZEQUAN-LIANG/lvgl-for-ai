@@ -12,6 +12,8 @@ MANIFEST_SCHEMA = "lvgl-verify-loop-session-v1"
 TIMELINE_SCHEMA = "lvgl-verify-loop-timeline-v1"
 FRAME_DIFFS_SCHEMA = "lvgl-verify-loop-frame-diffs-v1"
 ANNOTATIONS_SCHEMA = "lvgl-verify-loop-annotations-v1"
+OBJECTS_SCHEMA = "lvgl-verify-loop-objects-v1"
+BINDINGS_SCHEMA = "lvgl-verify-loop-bindings-v1"
 
 MANIFEST_FILE = "manifest.json"
 BUILD_LOG_FILE = "build.log"
@@ -21,6 +23,8 @@ FRAME_DIFFS_FILE = "frame_diffs.ndjson"
 REFERENCE_DIFFS_FILE = "reference_diffs.ndjson"
 ANNOTATIONS_FILE = "annotations.json"
 WHITEBOARDS_FILE = "whiteboards.json"
+OBJECTS_FILE = "objects.ndjson"
+BINDINGS_FILE = "bindings.json"
 FRAMES_DIR = "frames"
 SNAPSHOTS_DIR = "snapshots"
 REGIONS_DIR = "regions"
@@ -50,8 +54,14 @@ MANIFEST_FIELDS = (
     "checks",
     "error",
     "artifacts",
+    "engine",
 )
-MANIFEST_OPTIONAL_FIELDS = ("app", "display", "record_changed_only")
+MANIFEST_OPTIONAL_FIELDS = (
+    "app",
+    "display",
+    "record_changed_only",
+    "engine",
+)
 MANIFEST_REQUIRED_FIELDS = tuple(
     field for field in MANIFEST_FIELDS if field not in MANIFEST_OPTIONAL_FIELDS
 )
@@ -83,6 +93,8 @@ ARTIFACT_FILES = (
     (FRAME_DIFFS_FILE, "frame_diffs"),
     (REFERENCE_DIFFS_FILE, "reference_diffs"),
     (ANNOTATIONS_FILE, "annotations"),
+    (OBJECTS_FILE, "objects"),
+    (BINDINGS_FILE, "bindings"),
 )
 
 
@@ -202,6 +214,12 @@ def validate_manifest(data: dict[str, Any], path: Path) -> dict[str, Any]:
         path=path,
         label="source_digest",
         fields=("dir", "sha256", "files"),
+    )
+    _validate_optional_object(
+        data.get("engine"),
+        path=path,
+        label="engine",
+        fields=("path", "sha256"),
     )
     _require_int(data, "frame_count", path)
     if not isinstance(data["checks"], list):

@@ -23,6 +23,10 @@ COMMANDS = {
         "assets_tool",
         "generate LVGL C arrays from fonts and images",
     ),
+    "bindings": (
+        "bindings",
+        "read object/event bindings and write binding comments",
+    ),
 }
 
 
@@ -45,6 +49,7 @@ def _usage() -> str:
     lines.append(
         "  lvgl assets image --app myapp --input logo.png --cf ARGB8888"
     )
+    lines.append("  lvgl bindings descriptions --app myapp --json")
     lines.append("  lvgl assets doctor --json")
     return "\n".join(lines)
 

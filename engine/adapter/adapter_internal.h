@@ -77,4 +77,9 @@ int adapter_prim_png_decode(const unsigned char * data, size_t size,
                             const char * path, unsigned char ** pixels,
                             uint32_t * width, uint32_t * height);
 
+bool adapter_prim_objects_walk(adapter_t * adapter, bool include_overlays,
+                               adapter_object_fn visit, void * user);
+
+uintptr_t adapter_prim_module_base(void);
+
 #endif

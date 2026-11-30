@@ -5,6 +5,7 @@
 #include "capture.h"
 #include "frame_analysis.h"
 #include "frame_diff.h"
+#include "objects.h"
 #include "timeline.h"
 
 #include <stdbool.h>
@@ -49,6 +50,7 @@ typedef struct {
     timeline_t timeline;
     frame_diff_t frame_diff;
     frame_diff_t reference_diff;
+    objects_t objects;
     bool has_reference;
     uint32_t t_ms;
     bool ended;

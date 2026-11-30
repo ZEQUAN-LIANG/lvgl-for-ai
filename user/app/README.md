@@ -6,7 +6,7 @@
 
 > 发布包只带 `intro/` 一个应用；它同时是默认介绍页和默认模板。下表中的 coffee、
 > xiaohongshu、spectrum、sift_watch、zombie_cannon、perf_monitor、test_ui、
-> textarea_evidence 仅存在于开发仓库。
+> textarea_evidence、objects_probe 仅存在于开发仓库。
 
 ## 应用分类
 
@@ -15,7 +15,7 @@
 | 类别 | 应用 | 用途 |
 |---|---|---|
 | 示例应用 | `coffee`、`xiaohongshu`、`spectrum`、`sift_watch`、`zombie_cannon`、`perf_monitor` | 演示完整界面与交互；优先从这里学写法 |
-| 工具自测应用 | `test_ui`、`textarea_evidence` | 集成测试靶子（面板 + 按键 + 焦点组）与文本输入证据；不要随意改 |
+| 工具自测应用 | `test_ui`、`textarea_evidence`、`objects_probe` | 集成测试靶子（面板 + 按键 + 焦点组）、文本输入证据与对象/事件快照靶子；不要随意改 |
 | 发布应用 | `intro` | 发布包唯一应用，同时是默认介绍页与模板 |
 
 `test_ui` 是普通应用，与其它应用一样由目录发现、用 `--app test_ui` 或场景的
@@ -37,7 +37,7 @@
 | `zombie_cannon` | 390x460 无尽尸潮独立预览 | 9.4+ |
 | `perf_monitor` | 172x320 / 320x172 性能监控 + 串口布局切换 | 9.4+ |
 | `intro` | 项目介绍页，发布包唯一应用与默认模板 | 发布包 9.4+ / 开发仓库 9.4+ |
-| `test_ui`、`textarea_evidence` | 工具自测（集成测试靶子、文本输入证据） | 9.4+ |
+| `test_ui`、`textarea_evidence`、`objects_probe` | 工具自测（集成测试靶子、文本输入证据、对象快照靶子） | 9.4+（`objects_probe` 另有 9.1/8.x 路径） |
 | 9.1 / 8.x | 无应用发现，只显示空屏 | 9.1 / 8.x |
 
 9.4 及以上都能选应用；9.1 与 8.x 没有目录发现注册表（`app.c` 的注册表门是 9.4），

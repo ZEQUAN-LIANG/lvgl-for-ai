@@ -52,6 +52,12 @@ bool window_console_interrupted(void)
     return InterlockedCompareExchange(&ctrl_interrupted, 0, 0) != 0;
 }
 
+uintptr_t window_module_base(void)
+{
+    HMODULE module = GetModuleHandleW(NULL);
+    return module == NULL ? 0 : (uintptr_t)module;
+}
+
 static void window_draw(window_t * window, HDC dc)
 {
     if(window == NULL || window->framebuffer == NULL) return;
@@ -362,6 +368,11 @@ void window_install_ctrl_handler(void)
 bool window_console_interrupted(void)
 {
     return false;
+}
+
+uintptr_t window_module_base(void)
+{
+    return 0;
 }
 
 #endif

@@ -44,6 +44,8 @@ ENGINE_CLASSES = (
     "scripts.tests.control.test_text_input.TextInputEngineIntegrationTest",
     "scripts.tests.control.test_wait_stable.WaitStableEngineIntegrationTest",
     "scripts.tests.engine.test_frame_diffs_manifest.FrameDiffManifestIntegrationTest",
+    "scripts.tests.engine.test_objects_multiversion.ObjectsSnapshotMultiVersionTest",
+    "scripts.tests.engine.test_objects_snapshot.ObjectsSnapshotTest",
     "scripts.tests.tools.test_cli.CliRealEngineIntegrationTest",
     "scripts.tests.tools.test_contract_snapshot.ContractSnapshotTest",
     "scripts.tests.web.test_web_live.LiveHttpTest",
@@ -54,6 +56,7 @@ ENGINE_CLASSES = (
 INTEGRATION_CLASSES = (
     "scripts.tests.engine.test_prebuilt_integration.PrebuiltAutoSelectionIntegrationTest",
     "scripts.tests.release.test_release_integration.ReleaseArtifactIntegrationTest",
+    "scripts.tests.web.test_inspect_browser.BrowserModesTest",
     "scripts.tests.web.test_web_live.LiveShutdownIntegrationTest",
 )
 

@@ -36,6 +36,32 @@ typedef enum {
     KEY_RELEASE = 1,
 } key_action_t;
 
+#define ADAPTER_MAX_EVENTS 8
+#define ADAPTER_NAME_SIZE  128
+#define ADAPTER_CLASS_SIZE 64
+
+typedef struct {
+    int32_t code;
+    const char * code_name;
+    uintptr_t cb;
+    uintptr_t user_data;
+} adapter_event_t;
+
+typedef struct {
+    int32_t parent;
+    const char * klass;
+    const char * name;
+    const char * text;
+    int32_t rect[4];
+    int32_t value;
+    int8_t checked;
+    bool visible;
+    uint32_t event_count;
+    adapter_event_t events[ADAPTER_MAX_EVENTS];
+} adapter_object_t;
+
+typedef void (*adapter_object_fn)(const adapter_object_t * object, void * user);
+
 adapter_t * adapter_create(uint32_t width, uint32_t height, bool real_input);
 
 void adapter_destroy(adapter_t * adapter);
@@ -76,6 +102,11 @@ int adapter_load_png(const char * path, uint8_t ** pixels, uint32_t * width,
                      uint32_t * height);
 
 void adapter_free_pixels(uint8_t * pixels);
+
+bool adapter_objects_walk(adapter_t * adapter, bool include_overlays,
+                          adapter_object_fn visit, void * user);
+
+uintptr_t adapter_module_base(void);
 
 #ifdef __cplusplus
 }

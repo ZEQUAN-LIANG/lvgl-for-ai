@@ -90,7 +90,8 @@ bin\lvgl.cmd assets image --app <app> --input user\app\<app>\logo.png --cf ARGB8
 `--json` 的 stdout 只有一行 `lvgl-verify-loop-session-index-v1` 索引（`session_report.py
 --json` 同一份文档）：`session_dir`、`status`、counts、raw 文件体积/行数、
 timeline 终点、diffs、frames、marks、snapshots、clicks、annotations、
-whiteboards、`log_tail`、`next_reads`。先读索引，再按 `next_reads` 查询：
+whiteboards、objects、bindings、`log_tail`、`next_reads`。先读索引，再按
+`next_reads` 查询：
 
 ```bash
 python -I console\entrypoints\session_report.py user\sessions\<id> --json
@@ -106,6 +107,10 @@ python -I console\entrypoints\session_report.py context user\sessions\<id> --cli
    `feedback --previous`。按需打开索引给出的帧、快照或 `regions/` PNG。
 4. 聊天里的人类反馈用 `python -I console\entrypoints\feedback.py add` 写入，不手改
    `annotations.json`。
+5. 对象与事件：先读索引里的 `bindings.descriptions`（业务描述、效果、评论、对象
+   `path` / 事件），再按 `path` 回读 `user/app/**/*.c` 定位回调；完整对象索引走
+   `python -I console\entrypoints\bindings.py list --app <app> --json`，不要整读
+   `objects.ndjson`。中文评论用 `--text-file` 传入 UTF-8 文件。
 
 退出码：`0` 正常结束；`1` build / link / crash；`2` harness、scenario、协议或环境
 错误。`status=ok` 只表示会话正常结束，不表示界面满足验收标准。精确状态只能用应用

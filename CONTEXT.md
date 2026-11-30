@@ -36,6 +36,18 @@ _Avoid_: 录像、操作记录
 会话目录里可供引用的产物：`manifest.json`、`build.log`、`timeline.ndjson`、`frame_diffs.ndjson`、`engine.log`、`frames/`、`snapshots/`。
 _Avoid_: 测试结果、日志
 
+**对象快照（Object snapshot）**：
+录制时每张保留帧写一行到 `objects.ndjson` 的只读对象列表：`path`、`klass`、`rect`、`visible`、`name` 与实际注册的事件 dsc（事件码、回调地址）；快照不是查询通道，不支持实时对象树、`inspect` 或 `set`。
+_Avoid_: 对象树、DOM、控件树
+
+**事件绑定（Binding）**：
+对象上一条事件与用户业务描述、效果、评论的组合；锚点是对象 `path` 与事件名，存放于 `user/bindings/<app>.json`，AI 读描述与评论后回读 `user/app/**/*.c`。实际回调名由符号解析补上，解析不到时只留地址。
+_Avoid_: 监听器、信号连接、期望行为
+
+**普通标注 / 事件标注**：
+检视台的两种互斥标注方式。普通标注只画画面、不关联对象；事件标注只写业务描述、效果与评论，并在画面上点选对象。`Tab` 切换。
+_Avoid_: 标注模式、画布模式
+
 **标记与快照（Mark / Snapshot）**：
 场景里的证据锚点；`mark` 在 timeline 上打点，`snapshot` 额外保存一张命名 PNG。
 _Avoid_: 断言、检查点

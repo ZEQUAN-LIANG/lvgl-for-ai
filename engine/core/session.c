@@ -53,6 +53,8 @@ static void session_record_frame(session_t * session)
     if(result.frame_written) {
         long frame_no = capture_frame_count(&session->capture);
         timeline_frame(&session->timeline, frame_no, session->t_ms, relative);
+        objects_write_frame(&session->objects, session->adapter, frame_no,
+                            session->t_ms);
         frame_diff_record_previous(&session->frame_diff, framebuffer, frame_no,
                                    session->t_ms,
                                    has_analysis ? &analysis : NULL);
@@ -106,7 +108,10 @@ void session_init(session_t * session, const session_config_t * config)
     bool diff_ok = frame_diff_open_previous(
         &session->frame_diff, config->session_dir, config->width,
         config->height, config->diff_threshold, config->record);
-    if(config->record && (!capture_ok || !timeline_ok || !diff_ok)) {
+    bool objects_ok =
+        objects_open(&session->objects, config->session_dir, config->record);
+    if(config->record &&
+       (!capture_ok || !timeline_ok || !diff_ok || !objects_ok)) {
         session_fail(session, SESSION_ERROR_EVIDENCE_INIT);
     }
 
@@ -266,6 +271,7 @@ void session_close(session_t * session)
     capture_close(&session->capture);
     frame_diff_close(&session->frame_diff);
     frame_diff_close(&session->reference_diff);
+    objects_close(&session->objects);
     timeline_close(&session->timeline);
 }
 

@@ -4,7 +4,6 @@ import json
 import re
 import threading
 import time
-import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,6 +32,7 @@ DEFAULT_PORT = 8765
 MAX_BODY_BYTES = 1024 * 1024
 WHITEBOARD_BODY_BYTES = 12 * 1024 * 1024
 ANNOTATION_BODY_BYTES = 12 * 1024 * 1024
+BINDINGS_BODY_BYTES = 1024 * 1024
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PAGE_HEARTBEAT_TTL_S = 120.0
 PAGE_CLOSE_GRACE_S = 0.5
@@ -70,6 +70,12 @@ LIVE_ERROR_STATUS = {
     "live_starting": 409,
     "live_stop_error": 500,
 }
+BINDINGS_ERROR_STATUS = {
+    "invalid_bindings": HTTPStatus.BAD_REQUEST,
+    "bindings_unreadable": HTTPStatus.CONFLICT,
+    "bindings_write_error": HTTPStatus.INTERNAL_SERVER_ERROR,
+}
+
 ANNOTATION_ERROR_STATUS = {
     "annotations_unreadable": 409,
     "annotations_write_error": 500,
@@ -266,6 +272,14 @@ class WebApp:
                 "停止当前测试或录制后再修改应用",
             )
 
+    def _reject_write_while_live(self) -> None:
+        if self.live.is_active():
+            raise HttpError(
+                HTTPStatus.CONFLICT,
+                "live_active",
+                "测试/录制中不能标注。要标注请用「录制」；停止录制后会自动打开回放并定位到最后一帧。",
+            )
+
     def _run_app_mutation(
         self, operation: Callable[[], dict[str, Any]]
     ) -> dict[str, Any]:
@@ -392,6 +406,7 @@ class WebApp:
                         selected_app=selected_app,
                         replay=None,
                         page_error={"code": exc.code, "message": exc.message},
+                        live_state=self.live.state,
                     )
                 page_error = {"code": exc.code, "message": exc.message}
             else:
@@ -410,6 +425,7 @@ class WebApp:
             selected_app=selected_app,
             replay=replay,
             page_error=page_error,
+            live_state=self.live.state,
         )
 
     def _load_replay_model(self, session_id: str) -> replay_model.ReplayModel:
@@ -466,6 +482,7 @@ class WebApp:
     def add_annotation(
         self, session_id: str, payload: dict[str, Any]
     ) -> tuple[int, dict[str, Any]]:
+        self._reject_write_while_live()
         recording = self.open_recording(session_id)
         try:
             document, note = write_note(recording, payload)
@@ -479,6 +496,7 @@ class WebApp:
     def delete_annotation(
         self, session_id: str, note_id: str
     ) -> tuple[int, dict[str, Any]]:
+        self._reject_write_while_live()
         recording = self.open_recording(session_id)
         try:
             document = delete_note(recording, note_id)
@@ -505,6 +523,7 @@ class WebApp:
     def save_whiteboard(
         self, session_id: str, payload: dict[str, Any]
     ) -> tuple[int, dict[str, Any]]:
+        self._reject_write_while_live()
         recording = self.open_recording(session_id)
         try:
             document, item = whiteboards.save_whiteboard(recording, payload)
@@ -521,6 +540,7 @@ class WebApp:
     def delete_whiteboard(
         self, session_id: str, whiteboard_id: str
     ) -> tuple[int, dict[str, Any]]:
+        self._reject_write_while_live()
         recording = self.open_recording(session_id)
         try:
             document = whiteboards.delete_whiteboard(recording, whiteboard_id)
@@ -532,6 +552,105 @@ class WebApp:
         return HTTPStatus.OK, {
             "whiteboards": document,
             "deleted": whiteboard_id,
+        }
+
+    def objects_payload(
+        self, session_id: str, frame_no: Any
+    ) -> dict[str, Any]:
+        model = self._load_replay_model(session_id)
+        if frame_no in (None, ""):
+            frames = model.object_frames
+            if not frames:
+                raise HttpError(
+                    HTTPStatus.NOT_FOUND,
+                    "no_objects",
+                    "this session has no object snapshot",
+                )
+            frame_no = frames[-1]
+        try:
+            frame_value = int(frame_no)
+        except (TypeError, ValueError) as exc:
+            raise HttpError(
+                HTTPStatus.BAD_REQUEST,
+                "invalid_frame",
+                f"frame must be an integer; got {frame_no!r}",
+            ) from exc
+        row = model.object_frame(frame_value)
+        if row is None:
+            raise HttpError(
+                HTTPStatus.NOT_FOUND,
+                "unknown_frame",
+                f"frame {frame_value} has no object snapshot",
+            )
+        return row
+
+    def bindings_payload(self, session_id: str) -> dict[str, Any]:
+        model = self._load_replay_model(session_id)
+        return model.bindings
+
+    def save_bindings(
+        self, session_id: str, payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        from control import bindings as bindings_module
+
+        self._reject_write_while_live()
+        recording = self.open_recording(session_id)
+        app = payload.get("app") or recording.manifest.get("app")
+        document = dict(payload)
+        document.setdefault("schema", bindings_module.BINDINGS_SCHEMA)
+        document["app"] = app
+        try:
+            saved = bindings_module.save(
+                bindings_module.default_dir(), document
+            )
+        except bindings_module.BindingsError as exc:
+            status = BINDINGS_ERROR_STATUS.get(
+                exc.code, HTTPStatus.BAD_REQUEST
+            )
+            raise HttpError(status, exc.code, str(exc)) from exc
+        return HTTPStatus.OK, {
+            "app": saved["app"],
+            "objects": len(saved["objects"]),
+        }
+
+    def add_binding_comment(
+        self, session_id: str, payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        from control import bindings as bindings_module
+
+        self._reject_write_while_live()
+        recording = self.open_recording(session_id)
+        app = payload.get("app") or recording.manifest.get("app")
+        path = payload.get("path")
+        event = payload.get("event")
+        text = payload.get("text")
+        if (
+            not isinstance(path, str)
+            or not isinstance(event, str)
+            or not isinstance(text, str)
+        ):
+            raise HttpError(
+                HTTPStatus.BAD_REQUEST,
+                "invalid_bindings",
+                "path, event and text are required strings",
+            )
+        try:
+            saved = bindings_module.comment(
+                bindings_module.default_dir(),
+                str(app),
+                path,
+                event,
+                text,
+                round_number=payload.get("round") or 1,
+            )
+        except bindings_module.BindingsError as exc:
+            status = BINDINGS_ERROR_STATUS.get(
+                exc.code, HTTPStatus.BAD_REQUEST
+            )
+            raise HttpError(status, exc.code, str(exc)) from exc
+        return HTTPStatus.OK, {
+            "app": saved["app"],
+            "objects": len(saved["objects"]),
         }
 
     def page_open(self, page_id: str) -> dict[str, Any]:
@@ -908,10 +1027,20 @@ def serve(
     viewer_url = url + ("?" + urlencode(params) if params else "")
     print(f"[web] serving {viewer_url}", flush=True)
     if open_browser:
+        from . import launcher
+
+        opened = False
         try:
-            webbrowser.open(viewer_url)
+            opened = launcher.open_page(viewer_url) or launcher.spawn_browser(
+                viewer_url
+            )
         except Exception:  # noqa: BLE001 - a missing browser must not stop us
-            pass
+            opened = False
+        if not opened:
+            launcher.show_message(
+                f"浏览器没有自动打开，请手动访问：\n{viewer_url}",
+                "LVGL AI Viewer",
+            )
     watch_stop = threading.Event()
     if exit_on_close:
 

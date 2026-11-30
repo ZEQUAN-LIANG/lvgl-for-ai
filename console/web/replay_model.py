@@ -265,6 +265,82 @@ class ReplayModel:
     def annotations_error(self) -> Exception | None:
         return self._annotations_read[1]
 
+    @property
+    def recorded(self) -> bool:
+        if self._recording is None:
+            return False
+        try:
+            return self._recording.recorded
+        except (OSError, ValueError):
+            return False
+
+    @cached_property
+    def objects(self) -> list[dict[str, Any]]:
+        if self._recording is None:
+            return []
+        try:
+            return self._recording.objects()
+        except (FileNotFoundError, ValueError):
+            return []
+
+    @property
+    def object_frames(self) -> list[int]:
+        return [
+            row["frame_no"]
+            for row in self.objects
+            if _is_int(row.get("frame_no"))
+        ]
+
+    def object_frame(self, frame_no: int) -> dict[str, Any] | None:
+        for row in self.objects:
+            if row.get("frame_no") == frame_no:
+                return row
+        return None
+
+    @cached_property
+    def bindings(self) -> dict[str, Any]:
+        from control import bindings as bindings_module
+
+        document = (
+            bindings_module.read_snapshot(self._recording.path)
+            if (self._recording is not None)
+            else None
+        )
+        app = self.manifest.get("app")
+        app_file = None
+        if isinstance(app, str):
+            try:
+                app_file = bindings_module.load(
+                    bindings_module.default_dir(), app
+                )
+            except bindings_module.BindingsError:
+                app_file = None
+        if app_file is None and isinstance(document, dict):
+            app_file = document
+        if app_file is None:
+            return {
+                "app": app,
+                "business": "",
+                "objects": {},
+                "descriptions": [],
+                "unbound": [],
+                "diff": {},
+                "snapshot": document is not None,
+                "can_edit": False,
+            }
+        row = self.objects[-1] if self.objects else None
+        decorated = bindings_module.decorate(app_file, row, symbols=None)
+        return {
+            "app": app_file.get("app", app),
+            "business": app_file.get("business", ""),
+            "objects": app_file.get("objects", {}),
+            "descriptions": decorated["descriptions"],
+            "unbound": decorated["unbound"],
+            "diff": bindings_module.diff(app_file, document),
+            "snapshot": document is not None,
+            "can_edit": self.recorded,
+        }
+
     @cached_property
     def log_tail(self) -> list[str]:
         if self._recording is None:

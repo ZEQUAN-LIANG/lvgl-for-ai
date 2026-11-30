@@ -6,6 +6,24 @@
 #include "lvgl.h"
 #include "lvgl_compat.h"
 
+static inline lv_obj_t * app_screen_active(void)
+{
+#if LVGL_VERSION_MAJOR >= 9
+    return lv_screen_active();
+#else
+    return lv_scr_act();
+#endif
+}
+
+static inline lv_obj_t * app_button_create(lv_obj_t * parent)
+{
+#if LVGL_VERSION_MAJOR >= 9
+    return lv_button_create(parent);
+#else
+    return lv_btn_create(parent);
+#endif
+}
+
 static inline void app_obj_set_name(lv_obj_t * obj, const char * name)
 {
 #if LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR >= 2
@@ -18,7 +36,7 @@ static inline void app_obj_set_name(lv_obj_t * obj, const char * name)
 
 static inline void app_set_name(const char * name)
 {
-    app_obj_set_name(lv_screen_active(), name);
+    app_obj_set_name(app_screen_active(), name);
 }
 
 static inline const char * app_get_name(const lv_obj_t * obj)

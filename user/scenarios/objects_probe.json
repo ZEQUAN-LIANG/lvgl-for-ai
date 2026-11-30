@@ -1,0 +1,14 @@
+{
+  "schema": "lvgl-verify-loop-scenario-v1",
+  "name": "objects_probe",
+  "app": "objects_probe",
+  "steps": [
+    {"type": "wait", "ms": 32},
+    {"type": "mark", "id": "start"},
+    {"type": "snapshot", "label": "start"},
+    {"type": "click_at", "x": 140, "y": 134},
+    {"type": "wait", "ms": 32},
+    {"type": "mark", "id": "clicked"},
+    {"type": "wait", "ms": 32}
+  ]
+}

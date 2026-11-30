@@ -34,6 +34,8 @@ def make_session(
     with_frames: bool = True,
     with_snapshot: bool = False,
     with_annotations: bool = False,
+    with_objects: bool = False,
+    with_bindings: bool = False,
     with_engine_log: bool = True,
     with_build_log: bool = False,
     frames: int = 2,
@@ -108,6 +110,86 @@ def make_session(
             encoding="utf-8",
         )
 
+    if with_objects:
+        (session / "objects.ndjson").write_text(
+            json.dumps(
+                {
+                    "schema": "lvgl-verify-loop-objects-v1",
+                    "frame_no": 1,
+                    "t_ms": 0,
+                    "objects": [
+                        {
+                            "i": 0,
+                            "parent": -1,
+                            "path": "screen",
+                            "klass": "lv_obj",
+                            "rect": [0, 0, 2, 2],
+                            "visible": True,
+                            "name": None,
+                            "text": None,
+                            "value": None,
+                            "checked": None,
+                            "events": [],
+                        },
+                        {
+                            "i": 1,
+                            "parent": 0,
+                            "path": "screen/btn",
+                            "klass": "lv_button",
+                            "rect": [0, 0, 1, 1],
+                            "visible": True,
+                            "name": "btn",
+                            "text": None,
+                            "value": None,
+                            "checked": None,
+                            "events": [
+                                {
+                                    "code": 10,
+                                    "code_name": "LV_EVENT_CLICKED",
+                                    "cb": "0x401000",
+                                    "user_data": "0x0",
+                                }
+                            ],
+                        },
+                    ],
+                    "object_count": 2,
+                    "objects_truncated": False,
+                    "events_truncated": False,
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    if with_bindings:
+        (session / "bindings.json").write_text(
+            json.dumps(
+                {
+                    "schema": "lvgl-verify-loop-bindings-v1",
+                    "app": app,
+                    "business": "fixture",
+                    "objects": {
+                        "screen/btn": {
+                            "alias": "",
+                            "key": False,
+                            "bindings": [
+                                {
+                                    "event": "LV_EVENT_CLICKED",
+                                    "business": "click logs",
+                                    "effect": "",
+                                    "comments": [],
+                                }
+                            ],
+                        }
+                    },
+                    "snapshot_of": "user/bindings/coffee.json",
+                    "sha256": "0" * 64,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
     if with_engine_log:
         (session / "engine.log").write_text(
             DEFAULT_ENGINE_LOG if engine_log is None else engine_log,
@@ -134,6 +216,10 @@ def make_session(
             )
         if with_snapshot:
             artifacts["snapshots"] = [SNAPSHOT]
+        if with_objects:
+            artifacts["objects"] = "objects.ndjson"
+        if with_bindings:
+            artifacts["bindings"] = "bindings.json"
 
     manifest = {
         "schema": manifest_schema,

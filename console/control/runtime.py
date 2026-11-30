@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Mapping, Protocol
 
 import paths
 from .build_plan import BuildPlan
@@ -23,6 +23,7 @@ from .input import (
 from .recording import Recording
 from .engine_link import RECORD_QUIT_TIMEOUT_S, QUIT_TIMEOUT_S, EngineLink
 from .session import DEFAULT_MAX_LOG_BYTES, SessionOutcome, SessionStore
+from . import symbols
 
 DEFAULT_MAX_FRAMES = 600
 WAIT_STABLE_STEP_MS = 16
@@ -234,6 +235,17 @@ class Runtime:
         self.t_ms = 0
         self._failure: BaseException | None = None
 
+    def _note_engine_metadata(self, ready: Mapping[str, Any]) -> None:
+        if not isinstance(ready.get("module_base"), str):
+            return
+        try:
+            metadata = symbols.engine_metadata(
+                self.engine_path, module_base=ready["module_base"]
+            )
+        except OSError:
+            return
+        self._store.note_engine(metadata)
+
     @property
     def app(self) -> str | None:
         return self._store.app
@@ -328,6 +340,8 @@ class Runtime:
             )
             self._store.note_ready(ready)
             self._store.note_mode(ready.get("mode", self.mode))
+            self._note_engine_metadata(ready)
+            self._store.snapshot_bindings(self.app)
             if self.mode != "window":
                 if self.window:
                     self._store.append_log(

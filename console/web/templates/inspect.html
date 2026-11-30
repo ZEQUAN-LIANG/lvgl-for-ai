@@ -1,0 +1,51 @@
+<div id="object-layer" hidden></div>
+<div id="hover-box" hidden></div>
+<div id="sel-box" hidden></div>
+<div id="object-card" role="group" aria-label="对象与事件">
+  <div class="card-head">
+    <span class="card-name" id="card-name">—</span>
+    <span class="card-class" id="card-class"></span>
+  </div>
+  <div class="card-path" id="card-path"></div>
+  <div id="card-bindings"></div>
+  <label class="field">业务描述（给 AI）
+    <textarea id="card-business" rows="2" placeholder="这个事件触发后 AI 应该实现什么"></textarea>
+  </label>
+  <label class="field">效果
+    <textarea id="card-effect" rows="2" placeholder="用户能看到的结果"></textarea>
+  </label>
+  <div id="card-comments"></div>
+  <label class="field">评论说明
+    <input id="card-comment-input" class="card-comment" type="text" placeholder="补一句，按轮次记录">
+  </label>
+  <div class="card-actions">
+    <span id="card-status" class="hint" role="status"></span>
+    <button id="card-comment-add" type="button" class="mini-btn">加评论</button>
+    <button id="card-save" type="button" class="primary-btn">保存</button>
+    <button id="card-detail" type="button" class="ghost-btn">详情</button>
+  </div>
+</div>
+<aside id="detail-drawer" aria-label="对象详情">
+  <div class="drawer-head">
+    <h3 id="detail-title">对象详情</h3>
+    <button id="detail-close" type="button" class="ghost-btn">关闭</button>
+  </div>
+  <div id="detail-body"></div>
+</aside>
+<div id="help-modal" role="dialog" aria-modal="true" aria-label="检视台帮助">
+  <div class="help-panel">
+    <h3>检视台帮助</h3>
+    <p class="hint">两种标注方式互斥：普通标注只画画面；事件标注只写业务描述、效果与评论，不画画面。</p>
+    <dl>
+      <dt><kbd>Tab</kbd></dt><dd>切换普通标注 / 事件标注</dd>
+      <dt><kbd>W</kbd></dt><dd>打开白板</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>上一帧 / 下一帧</dd>
+      <dt><kbd>Esc</kbd></dt><dd>关闭浮层</dd>
+      <dt><kbd>?</kbd></dt><dd>打开本帮助</dd>
+    </dl>
+    <p class="hint">事件标注里点击画面元素即可选中对象；命中规则是层级最深、面积最小，空白处回退到根对象。</p>
+    <div class="card-actions">
+      <button id="help-close" type="button" class="primary-btn">知道了</button>
+    </div>
+  </div>
+</div>

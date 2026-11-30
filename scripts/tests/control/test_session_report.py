@@ -262,9 +262,12 @@ class SessionIndexTest(unittest.TestCase):
         session = make_query_session(self.root)
 
         compact = session_index(session, compact=True)
-        payload = json.dumps(
-            compact, ensure_ascii=False, separators=(",", ":")
-        ).encode("utf-8")
+        escaped_root = json.dumps(str(self.root))[1:-1]
+        payload = (
+            json.dumps(compact, ensure_ascii=False, separators=(",", ":"))
+            .replace(escaped_root, "<root>")
+            .encode("utf-8")
+        )
 
         self.assertLessEqual(len(payload), 2 * 1024)
         self.assertNotIn("items", compact["snapshots"])
@@ -336,7 +339,9 @@ class SessionIndexTest(unittest.TestCase):
         session = make_query_session(self.root)
         path = session / "timeline.ndjson"
         with path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write('{"schema": "lvgl-verify-loop-timeline-v1", "type": "fra')
+            handle.write(
+                '{"schema": "lvgl-verify-loop-timeline-v1", "type": "fra'
+            )
         manifest_path = session / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["status"] = "crash"

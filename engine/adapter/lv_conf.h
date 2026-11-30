@@ -31,6 +31,11 @@
 #define LV_USE_LABEL 1
 #define LV_USE_BTN 1
 #define LV_USE_IMG 1
+#define LV_USE_SLIDER 1
+#define LV_USE_BAR 1
+#define LV_USE_ARC 1
+#define LV_USE_CHECKBOX 1
+#define LV_USE_TEXTAREA 1
 #define LV_USE_FREETYPE 1
 /* 8.x lodepng backs both the reference decoder and the full-frame PNG writer;
  * LV_USE_PNG is the only switch 8.3/8.4 expose for it. */
@@ -75,6 +80,11 @@
 #define LV_USE_LABEL 1
 #define LV_USE_BUTTON 1
 #define LV_USE_IMAGE 1
+#define LV_USE_SLIDER 1
+#define LV_USE_BAR 1
+#define LV_USE_ARC 1
+#define LV_USE_CHECKBOX 1
+#define LV_USE_TEXTAREA 1
 #define LV_USE_LODEPNG 1
 #define LV_USE_FREETYPE 1
 #define LV_USE_FLEX 1

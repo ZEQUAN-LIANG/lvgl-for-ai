@@ -40,6 +40,8 @@ INDEX_FIELDS = (
     "clicks",
     "annotations",
     "whiteboards",
+    "objects",
+    "bindings",
     "error",
     "log_tail",
     "next_reads",
@@ -81,6 +83,8 @@ def session_index(
     waits = sum(1 for row in rows if row.get("type") == "wait")
     annotations = _annotations(root, compact)
     whiteboards = _whiteboards(root)
+    objects_view = _objects(root)
+    bindings_view = _bindings(root, manifest, objects_view, compact)
     end = _end_row(rows)
     last_frame = frames[-1] if frames else None
 
@@ -111,6 +115,8 @@ def session_index(
             "drags": drags,
             "annotations": annotations["count"],
             "whiteboards": whiteboards["count"],
+            "objects": objects_view["frames"],
+            "bindings": bindings_view["count"],
             "checks": _checks(manifest),
         },
         "inputs": {
@@ -140,6 +146,12 @@ def session_index(
         "clicks": [] if compact else clicks,
         "annotations": annotations,
         "whiteboards": whiteboards,
+        "objects": (
+            {"frames": objects_view["frames"]} if compact else objects_view
+        ),
+        "bindings": (
+            {"count": bindings_view["count"]} if compact else bindings_view
+        ),
         "error": manifest.get("error"),
         "log_tail": tail_lines(
             log_text,
@@ -385,6 +397,8 @@ def _raw_files(
         (session_schema.ENGINE_LOG_FILE, "engine_log", None),
         (session_schema.BUILD_LOG_FILE, "build_log", None),
         (session_schema.REFERENCE_DIFFS_FILE, "reference_diffs", None),
+        (session_schema.OBJECTS_FILE, "objects", None),
+        (session_schema.BINDINGS_FILE, "bindings", None),
     )
     for filename, key, count in entries:
         path = root / filename
@@ -398,6 +412,8 @@ def _raw_files(
             entry["rows"] = count
         elif key == "reference_diffs":
             entry["rows"] = len(read_rows(path, tolerant=tolerant))
+        elif key == "objects":
+            entry["rows"] = len(read_rows(path, tolerant=True))
         files[key] = entry
     return files
 
@@ -643,6 +659,128 @@ def _whiteboards(root: Path) -> dict[str, Any]:
         )
     pending = sum(1 for item in items if not item["confirmed"])
     return {"count": len(items), "pending": pending, "items": items}
+
+
+def _objects(root: Path) -> dict[str, Any]:
+    path = root / session_schema.OBJECTS_FILE
+    if not path.is_file():
+        return {
+            "file": None,
+            "frames": 0,
+            "object_count_last": None,
+            "events": 0,
+            "truncated": False,
+        }
+    from . import objects as objects_module
+
+    try:
+        rows = objects_module.read_objects(path)
+    except ValueError:
+        return {
+            "file": session_schema.OBJECTS_FILE,
+            "frames": 0,
+            "object_count_last": None,
+            "events": 0,
+            "truncated": False,
+            "last_frame_no": None,
+            "error": "objects_unreadable",
+        }
+    last = rows[-1] if rows else {}
+    events = sum(
+        len(item.get("events", []))
+        for item in last.get("objects", [])
+        if isinstance(item, dict)
+    )
+    return {
+        "file": session_schema.OBJECTS_FILE,
+        "frames": len(rows),
+        "object_count_last": last.get("object_count"),
+        "events": events,
+        "truncated": bool(
+            last.get("objects_truncated") or last.get("events_truncated")
+        ),
+        "last_frame_no": last.get("frame_no"),
+    }
+
+
+def _bindings(
+    root: Path,
+    manifest: dict[str, Any],
+    objects_view: dict[str, Any],
+    compact: bool = False,
+) -> dict[str, Any]:
+    from . import bindings as bindings_module
+
+    snapshot = bindings_module.read_snapshot(root)
+    app_file: dict[str, Any] | None = None
+    app = manifest.get("app")
+    directory = bindings_module.default_dir()
+    if (
+        isinstance(app, str)
+        and bindings_module.app_path(directory, app).is_file()
+    ):
+        try:
+            app_file = bindings_module.load(directory, app)
+        except bindings_module.BindingsError:
+            app_file = None
+    document = app_file or snapshot
+    if document is None:
+        empty: dict[str, Any] = {
+            "count": 0,
+            "descriptions": [],
+            "unbound": [],
+            "snapshot": False,
+        }
+        if not compact:
+            empty["diff"] = {}
+        return empty
+    from . import objects as objects_module
+
+    try:
+        recorded = objects_module.read_objects(
+            root / session_schema.OBJECTS_FILE
+        )
+    except ValueError:
+        recorded = []
+    row = recorded[-1] if recorded else None
+    symbols = _resolve_symbols(root, manifest, row)
+    decorated = bindings_module.decorate(document, row, symbols=symbols)
+    report = {
+        "count": len(decorated["descriptions"]),
+        "descriptions": decorated["descriptions"],
+        "unbound": decorated["unbound"],
+        "diff": bindings_module.diff(app_file, snapshot),
+        "snapshot": snapshot is not None,
+        "last_frame_no": objects_view.get("last_frame_no"),
+    }
+    if compact:
+        report["descriptions"] = report["descriptions"][:1]
+        report["unbound"] = report["unbound"][:1]
+        report.pop("diff", None)
+    return report
+
+
+def _resolve_symbols(
+    root: Path, manifest: dict[str, Any], row: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    engine = manifest.get("engine")
+    if not isinstance(engine, dict):
+        return None
+    engine_path = engine.get("path")
+    if not isinstance(engine_path, str) or not Path(engine_path).is_file():
+        return None
+    from . import symbols as symbols_module
+
+    try:
+        return symbols_module.resolve_objects(
+            engine_path,
+            [row],
+            module_base=engine.get("module_base"),
+        )
+    except (OSError, ValueError):
+        return None
 
 
 def _effective_app(log_text: str) -> str | None:

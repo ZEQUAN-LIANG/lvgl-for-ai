@@ -311,9 +311,16 @@ class ContractSnapshotTest(unittest.TestCase):
         )
         self.assertIn("build.log", session["optional_files"])
         self.assertIn("annotations.json", session["optional_files"])
+        from control import session_schema
+
+        artifact_keys = {
+            key for _filename, key in session_schema.ARTIFACT_FILES
+        }
+        self.assertIn("objects", artifact_keys)
+        self.assertIn("bindings", artifact_keys)
         self.assertEqual(
             session["optional_manifest_fields"],
-            ["app", "display", "record_changed_only"],
+            ["app", "display", "engine", "record_changed_only"],
         )
         self.assertIn("artifacts", session["required_manifest_fields"])
         self.assertEqual(

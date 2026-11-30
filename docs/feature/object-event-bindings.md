@@ -1,6 +1,6 @@
 # 对象 / 事件绑定检视：设计说明
 
-状态：设计说明 + 单页可点原型；宿主与 engine 实现尚未开始。
+状态：**已按本稿实现**（engine 对象快照 + 事件枚举、`user/bindings/<app>.json`、会话证据索引、`bindings.py`、网页端普通标注 / 事件标注双模式）。实现相对本稿的取舍：不写 `trees/<label>.json`；对象行只覆盖保留帧；回调名由 `addr2line` 解析、失败降级为地址；实测当前 exe 未开 ASLR（`module_base` 固定 `0x400000`），协议仍报基址以便将来平移。
 原型：[console-inspect.prototype.html](console-inspect.prototype.html)
 数据：原型数据是 mock；画面帧来自会话 `20261120-222307-6f48`（xiaohongshu / LVGL 9.6 / 800×600）。
 
@@ -300,6 +300,12 @@ python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_C
 - **白板**：两种模式都可按 `W` 打开；沿用 `frame / range / global` 作用域，文字是 AI 主读内容。
 - **状态徽章**只出现在事件标注模式的绑定行和会话证据里。
 - **时间线**只在事件标注模式显示输入行；普通标注隐藏整个时间线，用 slider / 关键画面跳帧。
+- **可用性规则**（唯一真源 `console/web/mode_policy.py:availability`，网页端同一份规则在 `inspect_logic.js:modeAvailability`）：
+  - `普通标注` 仅在「有帧、处于回放、未在关键画面」时可用；
+  - `事件标注` 另外要求该会话是录制会话（`recorded`）且已有对象快照；
+  - live 测试 / 录制期间两种模式都不可用，模式按钮 `disabled` + 灰色，`Tab` 不切换（把 `Tab` 让给 LVGL 焦点键）；
+  - 不可用模式不显示对象层、悬停框、选中框、对象卡片与详情抽屉；
+  - 写入接口在 live 期间一律 409 `live_active`，`GET` 不受影响；停止后自动恢复。
 - 标注和白板继续走现有 annotations / whiteboards 证据；对象和绑定走新的只读快照 + `user/bindings/<app>.json`。
 
 ### 5.6 与现有检视台网页的融合点

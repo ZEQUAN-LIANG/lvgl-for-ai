@@ -179,6 +179,7 @@ class SessionStore:
         self.session_dir: Path | None = None
         self._log: TailLog | None = None
         self._ready: dict[str, Any] = {}
+        self._engine_metadata: dict[str, Any] | None = None
         self._truncated = False
         self._checks: list[dict[str, Any]] = []
 
@@ -273,6 +274,26 @@ class SessionStore:
         except OSError:
             pass
 
+    def note_engine(self, metadata: Mapping[str, Any] | None) -> None:
+        self._engine_metadata = None if metadata is None else dict(metadata)
+
+    def snapshot_bindings(
+        self,
+        app: str | None,
+        *,
+        bindings_dir: str | Path | None = None,
+    ) -> Path | None:
+        if self.session_dir is None:
+            return None
+        from . import bindings as bindings_module
+
+        payload = bindings_module.snapshot_session(
+            self.session_dir, bindings_dir=bindings_dir, app=app
+        )
+        if payload is None:
+            return None
+        return self.session_dir / session_schema.BINDINGS_FILE
+
     def note_ready(self, ready: Mapping[str, Any]) -> None:
         self._ready = dict(ready)
         self._truncated = bool(ready.get("truncated"))
@@ -326,6 +347,7 @@ class SessionStore:
             checks=[dict(item) for item in self._checks],
             error=dump_error(outcome.error),
             artifacts=self._artifacts(frames),
+            engine=self._engine_metadata,
         )
         tmp = self.manifest_path.with_name(self.manifest_path.name + ".tmp")
         tmp.write_text(

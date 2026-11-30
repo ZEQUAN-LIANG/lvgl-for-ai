@@ -106,13 +106,13 @@ static const char * class_name(const lv_obj_class_t * class_p)
 {
     while(class_p != NULL) {
 #if LV_USE_BTN
-        if(class_p == &lv_btn_class) return "lv_btn";
+        if(class_p == &lv_btn_class) return "lv_button";
 #endif
 #if LV_USE_LABEL
         if(class_p == &lv_label_class) return "lv_label";
 #endif
 #if LV_USE_IMG
-        if(class_p == &lv_img_class) return "lv_img";
+        if(class_p == &lv_img_class) return "lv_image";
 #endif
         if(class_p == &lv_obj_class) return "lv_obj";
         class_p = class_p->base_class;
@@ -322,6 +322,218 @@ void adapter_prim_tick_inc(uint32_t ms)
 void adapter_prim_timer_handler(void)
 {
     lv_timer_handler();
+}
+
+typedef struct {
+    lv_event_cb_t cb;
+    void * user_data;
+    lv_event_code_t filter : 8;
+} adapter_event_dsc_mirror_t;
+
+static const char * event_code_name(uint32_t code)
+{
+    static const char * const names[] = {
+        "LV_EVENT_ALL",
+        "LV_EVENT_PRESSED",
+        "LV_EVENT_PRESSING",
+        "LV_EVENT_PRESS_LOST",
+        "LV_EVENT_SHORT_CLICKED",
+        "LV_EVENT_LONG_PRESSED",
+        "LV_EVENT_LONG_PRESSED_REPEAT",
+        "LV_EVENT_CLICKED",
+        "LV_EVENT_RELEASED",
+        "LV_EVENT_SCROLL_BEGIN",
+        "LV_EVENT_SCROLL_END",
+        "LV_EVENT_SCROLL",
+        "LV_EVENT_GESTURE",
+        "LV_EVENT_KEY",
+        "LV_EVENT_FOCUSED",
+        "LV_EVENT_DEFOCUSED",
+        "LV_EVENT_LEAVE",
+        "LV_EVENT_HIT_TEST",
+        "LV_EVENT_COVER_CHECK",
+        "LV_EVENT_REFR_EXT_DRAW_SIZE",
+        "LV_EVENT_DRAW_MAIN_BEGIN",
+        "LV_EVENT_DRAW_MAIN",
+        "LV_EVENT_DRAW_MAIN_END",
+        "LV_EVENT_DRAW_POST_BEGIN",
+        "LV_EVENT_DRAW_POST",
+        "LV_EVENT_DRAW_POST_END",
+        "LV_EVENT_DRAW_PART_BEGIN",
+        "LV_EVENT_DRAW_PART_END",
+        "LV_EVENT_VALUE_CHANGED",
+        "LV_EVENT_INSERT",
+        "LV_EVENT_REFRESH",
+        "LV_EVENT_READY",
+        "LV_EVENT_CANCEL",
+        "LV_EVENT_DELETE",
+        "LV_EVENT_CHILD_CHANGED",
+        "LV_EVENT_CHILD_CREATED",
+        "LV_EVENT_CHILD_DELETED",
+        "LV_EVENT_SCREEN_UNLOAD_START",
+        "LV_EVENT_SCREEN_LOAD_START",
+        "LV_EVENT_SCREEN_LOADED",
+        "LV_EVENT_SCREEN_UNLOADED",
+        "LV_EVENT_SIZE_CHANGED",
+        "LV_EVENT_STYLE_CHANGED",
+        "LV_EVENT_LAYOUT_CHANGED",
+        "LV_EVENT_GET_SELF_SIZE",
+    };
+    if(code < sizeof(names) / sizeof(names[0])) return names[code];
+    return NULL;
+}
+
+static const char * object_class_name(const lv_obj_t * obj)
+{
+    const lv_obj_class_t * class_p = lv_obj_get_class(obj);
+    return class_p == NULL ? "" : class_name(class_p);
+}
+
+static int8_t read_object_checked(const lv_obj_t * obj)
+{
+#if LV_USE_CHECKBOX
+    if(lv_obj_check_type(obj, &lv_checkbox_class)) {
+        return lv_obj_has_state(obj, LV_STATE_CHECKED) ? 1 : 0;
+    }
+#endif
+#if LV_USE_SWITCH
+    if(lv_obj_check_type(obj, &lv_switch_class)) {
+        return lv_obj_has_state(obj, LV_STATE_CHECKED) ? 1 : 0;
+    }
+#endif
+    return -1;
+}
+
+static void read_object_text(const lv_obj_t * obj, adapter_object_t * out)
+{
+#if LV_USE_LABEL
+    if(lv_obj_check_type(obj, &lv_label_class)) {
+        out->text = lv_label_get_text(obj);
+    }
+#endif
+#if LV_USE_CHECKBOX
+    else if(lv_obj_check_type(obj, &lv_checkbox_class)) {
+        out->text = lv_checkbox_get_text(obj);
+    }
+#endif
+#if LV_USE_TEXTAREA
+    else if(lv_obj_check_type(obj, &lv_textarea_class)) {
+        out->text = lv_textarea_get_text(obj);
+    }
+#endif
+}
+
+static void read_object_value(const lv_obj_t * obj, adapter_object_t * out)
+{
+#if LV_USE_SLIDER
+    if(lv_obj_check_type(obj, &lv_slider_class)) {
+        out->value = lv_slider_get_value(obj);
+        return;
+    }
+#endif
+#if LV_USE_BAR
+    if(lv_obj_check_type(obj, &lv_bar_class)) {
+        out->value = lv_bar_get_value(obj);
+        return;
+    }
+#endif
+#if LV_USE_ARC
+    if(lv_obj_check_type(obj, &lv_arc_class)) {
+        out->value = lv_arc_get_value(obj);
+        return;
+    }
+#endif
+}
+
+static void read_object_events(const lv_obj_t * obj, adapter_object_t * out)
+{
+    const _lv_obj_spec_attr_t * spec = obj->spec_attr;
+    uint32_t total = spec == NULL ? 0u : (uint32_t)spec->event_dsc_cnt;
+    out->event_count = total;
+    uint32_t limit =
+        total < ADAPTER_MAX_EVENTS ? total : (uint32_t)ADAPTER_MAX_EVENTS;
+    const char * base = (const char *)(const void *)spec->event_dsc;
+    for(uint32_t index = 0; index < limit; index++) {
+        const adapter_event_dsc_mirror_t * dsc =
+            (const adapter_event_dsc_mirror_t *)(base + index * sizeof(*dsc));
+        adapter_event_t * event = &out->events[index];
+        event->cb = (uintptr_t)dsc->cb;
+        event->user_data = (uintptr_t)dsc->user_data;
+        event->code = (int32_t)(uint32_t)dsc->filter;
+        event->code_name = event_code_name((uint32_t)event->code);
+    }
+}
+
+typedef struct {
+    adapter_object_fn visit;
+    void * user;
+    int32_t index;
+} walk_state_t;
+
+static void walk_object(const lv_obj_t * obj, int32_t parent,
+                        walk_state_t * state);
+
+static void walk_children(const lv_obj_t * obj, int32_t parent,
+                          walk_state_t * state)
+{
+    uint32_t count = lv_obj_get_child_cnt(obj);
+    for(uint32_t child = 0; child < count; child++) {
+        walk_object(lv_obj_get_child(obj, (int32_t)child), parent, state);
+    }
+}
+
+static void walk_object(const lv_obj_t * obj, int32_t parent,
+                        walk_state_t * state)
+{
+    if(obj == NULL || state->visit == NULL) return;
+
+    adapter_object_t item;
+    memset(&item, 0, sizeof(item));
+    item.parent = parent;
+    item.klass = object_class_name(obj);
+    item.name = NULL;
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    item.rect[0] = (int32_t)coords.x1;
+    item.rect[1] = (int32_t)coords.y1;
+    item.rect[2] = (int32_t)(coords.x2 - coords.x1 + 1);
+    item.rect[3] = (int32_t)(coords.y2 - coords.y1 + 1);
+    item.visible = lv_obj_is_visible(obj) ? true : false;
+    item.value = -1;
+    item.checked = read_object_checked(obj);
+    read_object_text(obj, &item);
+    read_object_value(obj, &item);
+    read_object_events(obj, &item);
+
+    int32_t self = state->index++;
+    state->visit(&item, state->user);
+    walk_children(obj, self, state);
+}
+
+static void walk_layer(lv_obj_t * layer, walk_state_t * state)
+{
+    if(layer != NULL) walk_children(layer, -1, state);
+}
+
+bool adapter_prim_objects_walk(adapter_t * adapter, bool include_overlays,
+                               adapter_object_fn visit, void * user)
+{
+    if(adapter == NULL || adapter->display == NULL || visit == NULL) {
+        return false;
+    }
+    walk_state_t state = {visit, user, 0};
+    lv_obj_t * screen = lv_disp_get_scr_act(adapter->display);
+    if(screen != NULL) walk_object(screen, -1, &state);
+    if(include_overlays) {
+        walk_layer(lv_disp_get_layer_top(adapter->display), &state);
+        walk_layer(lv_disp_get_layer_sys(adapter->display), &state);
+    }
+    return true;
+}
+
+uintptr_t adapter_prim_module_base(void)
+{
+    return 0;
 }
 
 int adapter_prim_png_decode(const unsigned char * data, size_t size,

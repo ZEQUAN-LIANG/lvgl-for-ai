@@ -7,6 +7,7 @@ from urllib.parse import unquote
 from .live_session import validate_live_kind
 from .webapp import (
     ANNOTATION_BODY_BYTES,
+    BINDINGS_BODY_BYTES,
     PAGE_ID_RE,
     WHITEBOARD_BODY_BYTES,
     HttpError,
@@ -144,6 +145,28 @@ def route(
                     "method_not_allowed",
                     f"{method} is not allowed here",
                 )
+            if sub == "objects":
+                web._require(method, ("GET",))
+                frame = (query.get("frame") or [None])[0]
+                return web._send_json(
+                    HTTPStatus.OK,
+                    web.app.objects_payload(session_id, frame),
+                )
+            if sub == "bindings":
+                if method == "GET":
+                    return web._send_json(
+                        HTTPStatus.OK,
+                        web.app.bindings_payload(session_id),
+                    )
+                if method == "POST":
+                    body = web._read_json_body(BINDINGS_BODY_BYTES)
+                    status, payload = web.app.save_bindings(session_id, body)
+                    return web._send_json(status, payload)
+                raise HttpError(
+                    HTTPStatus.METHOD_NOT_ALLOWED,
+                    "method_not_allowed",
+                    f"{method} is not allowed here",
+                )
             if sub == "whiteboards":
                 if method == "GET":
                     return web._send_json(
@@ -175,12 +198,39 @@ def route(
             return web._send_json(HTTPStatus.OK, handler(session_id))
         if len(parts) == 5:
             session_id, sub = parts[2], parts[3]
+            if sub == "bindings" and parts[4] == "comment":
+                web._require(method, ("POST",))
+                body = web._read_json_body(BINDINGS_BODY_BYTES)
+                status, payload = web.app.add_binding_comment(session_id, body)
+                return web._send_json(status, payload)
             if sub == "annotations":
                 web._require(method, ("DELETE",))
                 status, payload = web.app.delete_annotation(
                     session_id, unquote(parts[4])
                 )
                 return web._send_json(status, payload)
+            if sub == "objects":
+                web._require(method, ("GET",))
+                frame = (query.get("frame") or [None])[0]
+                return web._send_json(
+                    HTTPStatus.OK,
+                    web.app.objects_payload(session_id, frame),
+                )
+            if sub == "bindings":
+                if method == "GET":
+                    return web._send_json(
+                        HTTPStatus.OK,
+                        web.app.bindings_payload(session_id),
+                    )
+                if method == "POST":
+                    body = web._read_json_body(BINDINGS_BODY_BYTES)
+                    status, payload = web.app.save_bindings(session_id, body)
+                    return web._send_json(status, payload)
+                raise HttpError(
+                    HTTPStatus.METHOD_NOT_ALLOWED,
+                    "method_not_allowed",
+                    f"{method} is not allowed here",
+                )
             if sub == "whiteboards":
                 web._require(method, ("DELETE",))
                 status, payload = web.app.delete_whiteboard(

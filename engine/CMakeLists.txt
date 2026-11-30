@@ -258,6 +258,7 @@ add_library(engine_core OBJECT
     render/frame_analysis.c
     render/frame_diff.c
     render/json.c
+    render/objects.c
     render/png_writer.c
     core/window.c
     core/stdin_queue.c

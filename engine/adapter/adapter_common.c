@@ -323,3 +323,15 @@ void adapter_free_pixels(uint8_t * pixels)
 {
     free(pixels);
 }
+
+bool adapter_objects_walk(adapter_t * adapter, bool include_overlays,
+                          adapter_object_fn visit, void * user)
+{
+    if(adapter == NULL || visit == NULL) return false;
+    return adapter_prim_objects_walk(adapter, include_overlays, visit, user);
+}
+
+uintptr_t adapter_module_base(void)
+{
+    return adapter_prim_module_base();
+}

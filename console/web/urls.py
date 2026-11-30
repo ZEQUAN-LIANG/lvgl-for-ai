@@ -15,6 +15,15 @@ def snapshot_url(session_id: str, filename: str) -> str:
     return f"/snapshots/{quote(str(session_id))}/{quote(str(filename))}"
 
 
+def objects_url(session_id: str, frame_no: int | None = None) -> str:
+    base = f"/api/sessions/{quote(str(session_id))}/objects"
+    return base if frame_no is None else f"{base}?frame={int(frame_no)}"
+
+
+def bindings_url(session_id: str) -> str:
+    return f"/api/sessions/{quote(str(session_id))}/bindings"
+
+
 def annotations_url(session_id: str) -> str:
     return f"/api/sessions/{quote(str(session_id))}/annotations"
 

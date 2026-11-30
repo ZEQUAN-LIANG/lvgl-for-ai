@@ -36,6 +36,9 @@ SNAPSHOTS_DIR = session_schema.SNAPSHOTS_DIR
 TIMELINE_FILE = session_schema.TIMELINE_FILE
 TIMELINE_ROW_TYPES = session_schema.TIMELINE_ROW_TYPES
 TIMELINE_SCHEMA = session_schema.TIMELINE_SCHEMA
+OBJECTS_FILE = session_schema.OBJECTS_FILE
+OBJECTS_SCHEMA = session_schema.OBJECTS_SCHEMA
+BINDINGS_FILE = session_schema.BINDINGS_FILE
 _list_pngs = session_schema.list_pngs
 _validate_manifest = session_schema.validate_manifest
 manifest_is_recorded = session_schema.manifest_describes_recording
@@ -188,6 +191,19 @@ class Recording:
                 self._timeline_rows = []
         return self._timeline_rows
 
+    def objects(self) -> list[dict[str, Any]]:
+        from . import objects as objects_module
+
+        path = self.path / session_schema.OBJECTS_FILE
+        if not path.is_file():
+            return []
+        return objects_module.read_objects(path)
+
+    def bindings_snapshot(self) -> dict[str, Any] | None:
+        return _read_json_object_optional(
+            self.path / session_schema.BINDINGS_FILE
+        )
+
     def log(self) -> str:
         return _read_text(self.path / session_schema.ENGINE_LOG_FILE)
 
@@ -323,6 +339,16 @@ def _read_ndjson(
             )
         rows.append(row)
     return rows
+
+
+def _read_json_object_optional(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _read_text(path: Path) -> str:

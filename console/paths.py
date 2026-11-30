@@ -19,6 +19,7 @@ ZLIB_SRC_ROOT = THIRD_PARTY_ROOT / "zlib"
 LIBPNG_SRC_ROOT = THIRD_PARTY_ROOT / "libpng"
 APPS_DIR = REPO_ROOT / "user" / "app"
 SCENARIOS_DIR = REPO_ROOT / "user" / "scenarios"
+BINDINGS_DIR = REPO_ROOT / "user" / "bindings"
 API_NAV_DIR = REPO_ROOT / "docs" / "skill" / "api-nav"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 TRASH_ROOT = REPO_ROOT / "user" / ".trash"
@@ -76,6 +77,13 @@ def apps_dir_from_env() -> Path:
     if override:
         return Path(override).expanduser().resolve()
     return APPS_DIR
+
+
+def bindings_root_from_env() -> Path:
+    override = os.environ.get("LVGL_VERIFY_LOOP_BINDINGS_ROOT")
+    if override:
+        return Path(override).expanduser().resolve()
+    return BINDINGS_DIR
 
 
 def zlib_src() -> Path:

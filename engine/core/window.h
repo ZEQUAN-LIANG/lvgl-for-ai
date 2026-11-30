@@ -48,6 +48,8 @@ void window_install_ctrl_handler(void);
 
 bool window_console_interrupted(void);
 
+uintptr_t window_module_base(void);
+
 #ifdef __cplusplus
 }
 #endif

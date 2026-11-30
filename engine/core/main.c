@@ -689,11 +689,16 @@ int main(int argc, char ** argv)
                  "\"snapshot\",\"mark\",\"record\"]"
                : "[\"pointer\",\"key\",\"encoder\",\"tick\",\"wait\","
                  "\"snapshot\",\"mark\"]";
+    uintptr_t module_base = window_module_base();
+    if(module_base == 0) module_base = adapter_module_base();
+    char base_text[32];
+    snprintf(base_text, sizeof(base_text), "0x%llx",
+             (unsigned long long)module_base);
     protocol_ready(stdout, "lvgl-verify-loop-engine-v1", info->lvgl_version,
                    info->lvgl_src, info->width, info->height, mode,
                    info->adapter_name, session_frame_count(&engine.session),
-                   max_frames, session_truncated(&engine.session),
-                   capabilities);
+                   max_frames, session_truncated(&engine.session), capabilities,
+                   base_text);
 
     if(engine.window != NULL) {
         run_window_loop(&engine, stdout);
