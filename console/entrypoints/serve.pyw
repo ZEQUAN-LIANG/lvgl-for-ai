@@ -21,37 +21,32 @@ if str(RUNTIME_ROOT) not in sys.path:
     sys.path.insert(0, str(RUNTIME_ROOT))
 
 from entrypoints.serve import main  # noqa: E402
-from web import launcher  # noqa: E402
+from web import DEFAULT_HOST, DEFAULT_PORT, launcher  # noqa: E402
+from web.urls import page_url  # noqa: E402
+
+VIEWER_URL = page_url(DEFAULT_HOST, DEFAULT_PORT)
 
 
 def _show_error(message: str) -> None:
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-
-        ctypes.windll.user32.MessageBoxW(None, message, "LVGL AI Web", 0x10)
-    except Exception:  # noqa: BLE001 - a missing message box is not fatal
-        pass
+    launcher.show_message(message, "LVGL AI Web")
 
 
 def _run() -> int:
     try:
-        # A bare double-click means "show me the viewer": reuse a running one.
-        # Explicit flags keep the existing startup path and its error dialogs.
-        if not sys.argv[1:] and launcher.reuse_running_viewer():
-            return 0
-        # The package ships a prebuilt engine but no compiler.  A bare launch
-        # opens the viewer without rebuilding; an explicit --build still wins
-        # because argparse applies the later flag.
+        if not sys.argv[1:]:
+            if launcher.reuse_running_viewer():
+                return 0
         code = main(["--open", "--exit-on-close", "--no-build", *sys.argv[1:]])
     except Exception as exc:  # noqa: BLE001 - no console to print to
-        _show_error(f"网页端启动失败：{exc}")
+        _show_error(
+            f"网页端启动失败：{exc}\n"
+            f"如果服务已在运行，请手动访问 {VIEWER_URL}"
+        )
         return 1
     if code:
         _show_error(
             "网页端启动失败：端口可能被占用，或构建环境不可用。"
-            "请检查 127.0.0.1:8765 后重试。"
+            f"请检查 {VIEWER_URL} 后重试。"
         )
     return code
 

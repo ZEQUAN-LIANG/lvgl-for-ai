@@ -74,42 +74,173 @@ class PortProbeTest(unittest.TestCase):
             self.assertTrue(launcher.port_is_open(DEFAULT_HOST, port))
 
 
-class ReuseRunningViewerTest(unittest.TestCase):
-    def test_a_running_viewer_is_reused_by_opening_its_page(self) -> None:
-        with (
-            mock.patch.object(launcher, "port_is_open", return_value=True),
-            mock.patch.object(launcher.webbrowser, "open") as open_page,
-        ):
-            self.assertTrue(launcher.reuse_running_viewer())
-        open_page.assert_called_once_with("http://127.0.0.1:8765/")
-
-    def test_a_closed_port_reports_a_cold_start_without_opening(self) -> None:
-        with (
-            mock.patch.object(launcher, "port_is_open", return_value=False),
-            mock.patch.object(launcher.webbrowser, "open") as open_page,
-        ):
-            self.assertFalse(launcher.reuse_running_viewer())
-        open_page.assert_not_called()
-
-    def test_a_browser_error_is_reported_instead_of_exiting_silently(
+class BrowserCommandTest(unittest.TestCase):
+    def test_the_user_choice_command_gets_the_url_into_the_placeholder(
         self,
     ) -> None:
+        values = {
+            (
+                r"Software\Microsoft\Windows\Shell\Associations"
+                r"\UrlAssociations\http\UserChoice",
+                "ProgId",
+            ): "ChromeHTML",
+            (r"ChromeHTML\shell\open\command", None): (
+                '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" '
+                "--single-argument %1"
+            ),
+        }
+
+        def read(key, name, **_kwargs):
+            return values.get((key, name))
+
+        argv = launcher.default_browser_argv(
+            "http://127.0.0.1:8765/", read_value=read
+        )
+        self.assertEqual(
+            argv,
+            [
+                r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                "--single-argument",
+                "http://127.0.0.1:8765/",
+            ],
+        )
+
+    def test_a_command_without_a_placeholder_still_gets_the_url(self) -> None:
+        values = {
+            (
+                r"Software\Microsoft\Windows\Shell\Associations"
+                r"\UrlAssociations\http\UserChoice",
+                "ProgId",
+            ): "FirefoxHTML",
+            (r"FirefoxHTML\shell\open\command", None): (
+                r'"C:\Program Files\Mozilla Firefox\firefox.exe" -osint -url'
+            ),
+        }
+
+        def read(key, name, **_kwargs):
+            return values.get((key, name))
+
+        self.assertEqual(
+            launcher.default_browser_argv("http://x/", read_value=read),
+            [
+                r"C:\Program Files\Mozilla Firefox\firefox.exe",
+                "-osint",
+                "-url",
+                "http://x/",
+            ],
+        )
+
+    def test_an_unknown_prog_id_falls_back_to_the_shell(self) -> None:
+        self.assertIsNone(
+            launcher.default_browser_argv(
+                "http://x/", read_value=lambda key, name, **kw: None
+            )
+        )
+
+    def test_spawn_browser_tries_the_browser_then_cmd_start(self) -> None:
+        spawned = []
+
+        def fake_popen(command, **_kwargs):
+            spawned.append(command)
+            if len(spawned) == 1:
+                raise OSError("no browser")
+            return mock.Mock()
+
+        with (
+            mock.patch.object(
+                launcher, "default_browser_argv", return_value=["browser", "x"]
+            ),
+            mock.patch.object(launcher.subprocess, "Popen", fake_popen),
+        ):
+            self.assertTrue(launcher.spawn_browser("http://x/"))
+        self.assertEqual(
+            spawned,
+            [["browser", "x"], ["cmd", "/c", "start", "", "http://x/"]],
+        )
+
+
+class ReuseRunningViewerTest(unittest.TestCase):
+    def test_a_running_viewer_is_reused_by_opening_its_page(self) -> None:
+        calls = []
+
+        def opener(url):
+            calls.append(url)
+            return True
+
+        with mock.patch.object(launcher, "port_is_open", return_value=True):
+            self.assertTrue(launcher.reuse_running_viewer(openers=(opener,)))
+        self.assertEqual(calls, ["http://127.0.0.1:8765/"])
+
+    def test_a_closed_port_reports_a_cold_start_without_opening(self) -> None:
+        calls = []
+
+        def opener(url):
+            calls.append(url)
+            return True
+
+        with mock.patch.object(launcher, "port_is_open", return_value=False):
+            self.assertFalse(launcher.reuse_running_viewer(openers=(opener,)))
+        self.assertEqual(calls, [])
+
+    def test_every_opener_failing_falls_back_to_spawning_the_browser(
+        self,
+    ) -> None:
+        def broken(url):
+            raise OSError("no browser")
+
+        def unavailable(url):
+            return False
+
         with (
             mock.patch.object(launcher, "port_is_open", return_value=True),
             mock.patch.object(
-                launcher.webbrowser, "open", side_effect=OSError("no browser")
+                launcher, "spawn_browser", return_value=True
+            ) as spawn,
+        ):
+            self.assertTrue(
+                launcher.reuse_running_viewer(
+                    openers=(broken, unavailable),
+                    spawner=lambda url: spawn(url),
+                )
+            )
+        spawn.assert_called_once_with("http://127.0.0.1:8765/")
+
+    def test_a_browser_that_cannot_be_opened_is_reported(self) -> None:
+        with (
+            mock.patch.object(launcher, "port_is_open", return_value=True),
+            mock.patch.object(launcher.webbrowser, "open", return_value=False),
+            mock.patch.object(
+                launcher, "_open_with_startfile", return_value=False
             ),
+            mock.patch.object(
+                launcher, "_open_with_shell", return_value=False
+            ),
+            mock.patch.object(launcher, "spawn_browser", return_value=False),
         ):
             with self.assertRaises(OSError):
                 launcher.reuse_running_viewer()
 
-    def test_a_browser_that_does_not_open_is_reported(self) -> None:
-        with (
-            mock.patch.object(launcher, "port_is_open", return_value=True),
-            mock.patch.object(launcher.webbrowser, "open", return_value=False),
-        ):
-            with self.assertRaises(OSError):
-                launcher.reuse_running_viewer()
+    def test_open_page_stops_at_the_first_opener_that_works(self) -> None:
+        order = []
+
+        def first(url):
+            order.append("first")
+            return False
+
+        def second(url):
+            order.append("second")
+            return True
+
+        def third(url):
+            order.append("third")
+            return True
+
+        self.assertTrue(
+            launcher.open_page(
+                "http://127.0.0.1:8765/", (first, second, third)
+            )
+        )
+        self.assertEqual(order, ["first", "second"])
 
 
 class WebPywDecisionTest(unittest.TestCase):
@@ -122,32 +253,29 @@ class WebPywDecisionTest(unittest.TestCase):
         with (
             mock.patch.object(sys, "argv", [str(PYW_LAUNCHER)]),
             mock.patch.object(
-                self.module.launcher, "port_is_open", return_value=True
-            ),
-            mock.patch.object(
-                self.module.launcher.webbrowser, "open"
-            ) as open_page,
+                self.module.launcher,
+                "reuse_running_viewer",
+                return_value=True,
+            ) as reuse,
             mock.patch.object(self.module, "main") as start_server,
         ):
             self.assertEqual(self.module._run(), 0)
-        open_page.assert_called_once_with("http://127.0.0.1:8765/")
+        reuse.assert_called_once_with()
         start_server.assert_not_called()
 
     def test_a_cold_start_runs_the_server_which_opens_the_page(self) -> None:
         with (
             mock.patch.object(sys, "argv", [str(PYW_LAUNCHER)]),
             mock.patch.object(
-                self.module.launcher, "port_is_open", return_value=False
+                self.module.launcher,
+                "reuse_running_viewer",
+                return_value=False,
             ),
-            mock.patch.object(
-                self.module.launcher.webbrowser, "open"
-            ) as open_page,
             mock.patch.object(
                 self.module, "main", return_value=0
             ) as start_server,
         ):
             self.assertEqual(self.module._run(), 0)
-        open_page.assert_not_called()
         start_server.assert_called_once_with(
             ["--open", "--exit-on-close", "--no-build"]
         )
@@ -156,11 +284,8 @@ class WebPywDecisionTest(unittest.TestCase):
         with (
             mock.patch.object(sys, "argv", [str(PYW_LAUNCHER)]),
             mock.patch.object(
-                self.module.launcher, "port_is_open", return_value=True
-            ),
-            mock.patch.object(
-                self.module.launcher.webbrowser,
-                "open",
+                self.module.launcher,
+                "reuse_running_viewer",
                 side_effect=OSError("no browser"),
             ),
             mock.patch.object(self.module, "main") as start_server,
@@ -170,6 +295,7 @@ class WebPywDecisionTest(unittest.TestCase):
         start_server.assert_not_called()
         show_error.assert_called_once()
         self.assertIn("网页端启动失败", show_error.call_args.args[0])
+        self.assertIn("http://127.0.0.1:8765/", show_error.call_args.args[0])
 
     def test_explicit_flags_keep_the_existing_startup_path(self) -> None:
         for flags in (
@@ -185,18 +311,14 @@ class WebPywDecisionTest(unittest.TestCase):
                         sys, "argv", [str(PYW_LAUNCHER), *flags]
                     ),
                     mock.patch.object(
-                        self.module.launcher, "port_is_open", return_value=True
-                    ) as probe,
-                    mock.patch.object(
-                        self.module.launcher.webbrowser, "open"
-                    ) as open_page,
+                        self.module.launcher, "reuse_running_viewer"
+                    ) as reuse,
                     mock.patch.object(
                         self.module, "main", return_value=0
                     ) as start_server,
                 ):
                     self.assertEqual(self.module._run(), 0)
-                probe.assert_not_called()
-                open_page.assert_not_called()
+                reuse.assert_not_called()
                 start_server.assert_called_once_with(
                     ["--open", "--exit-on-close", "--no-build", *flags]
                 )
