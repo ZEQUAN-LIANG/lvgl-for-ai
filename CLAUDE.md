@@ -151,7 +151,7 @@ python -I chip-adapt/esp32/host/perf/perf_gui.py
 
 **多版本**：`engine/adapter/adapter_9x.c` / `engine/adapter/adapter_8x.c` 是唯一 include LVGL / lodepng 的文件；engine 其余部分只依赖 `engine/adapter/adapter.h`。PNG 编码在 `engine/render/png_writer.c`，只依赖 libpng/zlib。9.x 用 `lv_indev_create` / `lv_indev_set_read_cb`，8.x 用 `lv_indev_drv_*`。9.2+ 有对象名；9.1 与 8.x 的 `hit` 为空，只能看 `hit_class`。支持 9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3；发布包 intro 应用按 9.4+ 门编写，9.1/8.x 走旧 harness。跨版本只比较事件语义与 session 文件集合，不比较像素。版本索引在 `scripts/meta/versions.json`（开发仓库与发布包同一位置），安装入口 `scripts/install_version.py`，场景可用 `"lvgl"` 字段选择版本（`--lvgl` 优先）。
 
-**证据**：`user/sessions/<id>/` 包含 `manifest.json`（`lvgl-verify-loop-session-v1`，status 只有 `ok` / `build_error` / `link_error` / `crash` / `harness_error`；可选的 `engine` 记录 exe 路径、sha256 与 `module_base`）、`timeline.ndjson`、`frame_diffs.ndjson`、`objects.ndjson`、`bindings.json`（应用绑定文件的会话快照）、`frames/`、`snapshots/`、`engine.log`、`build.log`、`annotations.json`、`whiteboards.json`、`whiteboards/`。标注是单帧（`frame_no` + `regions`）或时间区间（`frame_start`..`frame_end` + `anchors[]`，每个锚点一帧的 `regions`）。每个 region 同时保存 bbox、原始局部图（`regions/<note>-aN-rM.png`）和带标注局部图（`...-annotated.png`）；每个锚点另有整帧原图与带标注整帧。白板有 `frame` / `range` / `global` 三种 scope，保存即生效；图片在 `whiteboards/`，文字在 `text` / `labels`。AI 读取顺序：`session_index` 里的 `annotations` / `whiteboards` 索引（`frame_images`、`annotated`、`regions`、`images`、`text`、`labels`）→ 先读文字和 bbox → 按需打开整帧或局部图。录制期间有临时 `.encode/`，正常停止后删除。`record=false` 不写 frames / timeline / frame_diffs，只写临时 `live.rgba`。默认上限 600 帧、日志 16 MB。
+**证据**：`user/sessions/<id>/` 包含 `manifest.json`（`lvgl-verify-loop-session-v1`，status 只有 `ok` / `build_error` / `link_error` / `crash` / `harness_error`；可选的 `engine` 记录 exe 路径、sha256 与 `module_base`）、`timeline.ndjson`、`frame_diffs.ndjson`、`objects.ndjson`、`bindings.json`（应用绑定文件的会话快照）、`frames/`、`snapshots/`、`engine.log`、`build.log`、`annotations.json`。标注是单帧（`frame_no` + `regions`）或时间区间（`frame_start`..`frame_end` + `anchors[]`，每个锚点一帧的 `regions`）。每个 region 同时保存 bbox、原始局部图（`regions/<note>-aN-rM.png`）和带标注局部图（`...-annotated.png`）；每个锚点另有整帧原图与带标注整帧。AI 读取顺序：`session_index` 里的 `annotations` 索引（`frame_images`、`annotated`、`regions`、`images`、`text`）→ 先读文字和 bbox → 按需打开整帧或局部图。录制期间有临时 `.encode/`，正常停止后删除。`record=false` 不写 frames / timeline / frame_diffs，只写临时 `live.rgba`。默认上限 600 帧、日志 16 MB。
 
 ## 目录与产物
 
@@ -175,7 +175,7 @@ python -I chip-adapt/esp32/host/perf/perf_gui.py
 ## 硬约束
 
 - 工具不输出 pass/fail、baseline、approval、acceptance；人类在聊天里给验收标准。
-- 对象与事件只有只读、快照式、非查询通道：engine 在每张保留帧写 `objects.ndjson`（对象、rect、实际事件 dsc 与回调地址），不提供实时对象树查询、`inspect`、属性读取、`set`、`param`；精确逻辑状态仍只能由用户 C 代码 `printf` 到 `engine.log`。`user/bindings/<app>.json` 只存业务描述、效果与评论，不改变应用行为。只有录制会话能进入网页端「事件标注」；live 测试 / 录制期间两种标注都禁用（按钮灰色、`Tab` 不切换），annotations / whiteboards / bindings 的写入接口一律 409 `live_active`。
+- 对象与事件只有只读、快照式、非查询通道：engine 在每张保留帧写 `objects.ndjson`（对象、rect、实际事件 dsc 与回调地址），不提供实时对象树查询、`inspect`、属性读取、`set`、`param`；精确逻辑状态仍只能由用户 C 代码 `printf` 到 `engine.log`。`user/bindings/<app>.json` 只存业务描述、效果与评论，不改变应用行为。只有录制会话能进入网页端「事件标注」；live 测试 / 录制期间两种标注都禁用（按钮灰色、`Tab` 不切换），annotations / bindings 的写入接口一律 409 `live_active`。
 - 用户入口固定为 `app_create(void)`；`user/app/**/*.c` 递归收集并全部编译。应用由 `user/app/<name>/` 目录自动发现：目录内声明了 `void <name>_create(void)` 即为应用，入口名偏离约定时在该目录放 `app.json` 声明 `entry`；构建生成 `user/app/app_registry.inc`，没有需要登记应用名的中心表。
 - 工具层不写死应用名；应用列表来自 `user/app/` 下的目录发现和 `user/scenarios/*.json` 的 `app` 字段。
 - 跨应用的唯一性约束只在根级 `user/app/app.json` 声明（当前只有 `default`）；加删应用永远不需要改它。

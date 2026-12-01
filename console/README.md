@@ -67,7 +67,7 @@ Windows 建议 MSYS2 UCRT64 的 MinGW-w64 GCC 15.2.0（与 SDK manifest 一致�
 - `timeline.ndjson`（schema `lvgl-verify-loop-timeline-v1`）、`frame_diffs.ndjson`
   （schema `lvgl-verify-loop-frame-diffs-v1`）：输入事件、虚拟时间、变化区域
 - `frames/`、`snapshots/`：保留帧与命名快照（只保存画面变化的帧）
-- `engine.log`、`build.log`、`annotations.json`、`whiteboards.json`
+- `engine.log`、`build.log`、`annotations.json`
 - `live.rgba` 只在 live 预览期间存在，不进入证据
 
 `timeline.ndjson` 每行一个 JSON 对象，row type 为 frame / input / wait / mark /
@@ -81,7 +81,7 @@ snapshot / end；`input` 行的 `source` 区分 `virtual`（场景注入）与 `
 比较（changed-only 跳过的帧不写行，所以 `prev_frame_no` 停在上次保存的帧）；
 reference 模式对每个保留帧都写行，与调用方给的参考像素比较。
 
-AI 读取顺序：`session_index` 的 counts → annotations / whiteboards 索引 → 按需打开整帧或
+AI 读取顺序：`session_index` 的 counts → annotations 索引 → 按需打开整帧或
 局部图。保留策略：新会话创建后删除 `build_error` 会话，其余只留最新 10 条。
 
 ## 环境变量

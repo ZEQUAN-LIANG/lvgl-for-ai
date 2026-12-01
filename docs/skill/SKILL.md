@@ -90,7 +90,7 @@ bin\lvgl.cmd assets image --app <app> --input user\app\<app>\logo.png --cf ARGB8
 `--json` 的 stdout 只有一行 `lvgl-verify-loop-session-index-v1` 索引（`session_report.py
 --json` 同一份文档）：`session_dir`、`status`、counts、raw 文件体积/行数、
 timeline 终点、diffs、frames、marks、snapshots、clicks、annotations、
-whiteboards、objects、bindings、`log_tail`、`next_reads`。先读索引，再按
+objects、bindings、`log_tail`、`next_reads`。先读索引，再按
 `next_reads` 查询：
 
 ```bash
