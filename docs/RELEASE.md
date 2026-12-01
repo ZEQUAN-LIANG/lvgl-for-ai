@@ -143,7 +143,7 @@ tag 名是 `v<版本号>`。
 ## 8. 发布到 Gitee
 
 ```bash
-python -I scripts/upload_release.py --version 0.2.3 --replace --json
+python -I scripts/upload_release.py --version <版本号> --replace --json
 ```
 
 - 只读 `GITEE_TOKEN` / `GITHUB_TOKEN`。
@@ -186,7 +186,7 @@ python -I scripts/sync_github.py
 ## 10. GitHub 发布 Release
 
 ```bash
-python -I scripts/upload_release.py --version 0.2.3 --target github --replace --json
+python -I scripts/upload_release.py --version <版本号> --target github --replace --json
 ```
 
 与第 7 步同一个脚本、同一份资产，只是打到 GitHub。新 Release 会自动创建，`target_commitish`
