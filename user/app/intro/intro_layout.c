@@ -461,7 +461,6 @@ static const intro_seg_t intro_seg_evidence_33[] = {
 static const intro_seg_t intro_seg_evidence_34[] = {
     {"human annotations (optional)", INTRO_F_MONO_9},
 };
-    /* 版面空洞为白板移除遗留，整版重排待引入生成器时处理；此处约 38px。 */
 static const intro_seg_t intro_seg_evidence_37[] = {
     {"CLI --JSON · LAST LINE", INTRO_F_MONO_7},
 };
@@ -718,11 +717,9 @@ static const intro_seg_t intro_seg_inspector_25[] = {
 static const intro_seg_t intro_seg_inspector_26[] = {
     {"Single frame or time range. Each region stores a bbox, the raw crop and the annotated crop.", INTRO_F_BODY_10},
 };
-    /* 版面空洞为白板移除遗留，整版重排待引入生成器时处理。 */
 static const intro_seg_t intro_seg_inspector_30[] = {
     {"annotations.json", INTRO_F_MONO_7},
 };
-    /* 版面空洞为白板移除遗留，整版重排待引入生成器时处理。 */
 static const intro_seg_t intro_seg_inspector_32[] = {
     {"timeline.ndjson", INTRO_F_MONO_7},
 };
@@ -784,7 +781,7 @@ static const intro_text_t intro_text_inspector[] = {
 };
 
 const intro_screen_t intro_screen_inspector = {
-    intro_bg_inspector, 33, intro_text_inspector, 35, 1187
+    intro_bg_inspector, 32, intro_text_inspector, 35, 1187
 };
 
 /* Generated from the browser layout at 800x600. Do not edit by hand. */
