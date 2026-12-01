@@ -234,6 +234,7 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
                 "lvgl-verify-loop/SKILL.md",
                 "lvgl-verify-loop/scripts/meta/VERSION.json",
                 "lvgl-verify-loop/scripts/meta/versions.json",
+                "lvgl-verify-loop/scripts/scan_lvgl_layers.py",
                 "lvgl-verify-loop/docs/licenses/LICENSE",
                 "lvgl-verify-loop/bin/LVGL-AI-Viewer.exe",
                 "lvgl-verify-loop/bin/lvgl.cmd",

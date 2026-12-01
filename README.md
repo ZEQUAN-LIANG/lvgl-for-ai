@@ -200,6 +200,7 @@ The engine links the bundled FreeType 2.13.2 with `LV_USE_FREETYPE=1` on every v
 
 - `console/README.md`: tool usage, environment setup, common errors, tests, lint and formatting.
 - `user/app/GUIDE.md`: writing user apps.
+- `docs/performance/README.md`: performance rules for avoiding off-screen layers, plus the `scripts/scan_lvgl_layers.py` notice-only scanner.
 - `docs/skill/`: the skill contract (`SKILL.md`) and per-version `api-nav/`.
 - `chip-adapt/sifli/README.md` / `chip-adapt/docs/sifli.html`: SiFli adaptation layer and capabilities.
 - `chip-adapt/host/README.md`: shared host layer (jobs, HTTP/SSE, time helpers) and the standalone flasher page used by the ESP32 (esptool) and SiFli (sftool) hosts.

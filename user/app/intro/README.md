@@ -54,3 +54,14 @@ python -I console/entrypoints/cli.py --lvgl 9.6 --scenario user/scenarios/intro.
 - 外部链接、复制按钮、视频链接是 web-only；设备端只保留展示或写入日志。
 - 网页的 hash 深链接、`history.pushState`、`aria-live` 是浏览器能力，LVGL 不实现。
 - 场景录制有默认 600 帧上限；本页面有 REC/eyebrow 呼吸灯和两个 `lv_animimg`，长时间录制会先到上限，快照仍会照常保存。
+
+## 离屏层保留项
+
+`python -I scripts/scan_lvgl_layers.py user/app/` 在本应用命中两处，均为视觉必需，保留：
+
+- `intro_ui.c:408` `lv_obj_set_style_transform_scale_x`：`intro_text_line()` 把 `intro_seg_t`
+  多段文本按目标宽度逐段拉伸对齐浏览器盒子。LVGL 没有「按目标宽度精确排布多段富文本」的
+  API；改字号会改变字距与断行，无法复现 800×600 网页版式，属于文本缩放无等价替代。缩放对象
+  是单行 label，尺寸小、只在页面构建时设置一次，不参与逐帧动画。
+- `intro_ui.c:1077` `lv_obj_set_style_clip_corner`：Versions 屏的 6 格版本 rail 需要把内部
+  两行格子裁进 6 px 圆角的边框内，圆角裁剪是复刻网页圆角容器的必需视觉；去掉会露出直角溢出。

@@ -56,6 +56,7 @@ TOOL_RELEASE_EXCLUDE_FILES = (
 PACKAGE_TOOLS_FILES = (
     "lvgl.py",
     "new_app.py",
+    "scan_lvgl_layers.py",
 )
 RELEASE_ENGINE_CACHE_DIR = Path("dist") / "release"
 RELEASE_ENGINE_SCHEMA = "lvgl-verify-loop-release-engine-v1"
