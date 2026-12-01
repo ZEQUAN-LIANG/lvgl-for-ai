@@ -310,7 +310,7 @@ def _render_replay(model: ReplayModel, live_state: str | None = None) -> str:
     </aside>
   </div>
   <section class="timeline-block replay-only">
-    <div class="side-head"><span class="index">05</span><h3>时间线</h3><span class="side-note">点击帧行跳转</span></div>
+    <div class="side-head"><span class="index">04</span><h3>时间线</h3><span class="side-note">点击帧行跳转</span></div>
     <div class="table-wrap">
       <table id="timeline">
         <thead><tr><th>类型</th><th>帧</th><th>时间</th><th>详情</th></tr></thead>
