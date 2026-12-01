@@ -107,7 +107,7 @@ class PruneSessionsTest(unittest.TestCase):
 
         self.assertIn(old.name, self.names())
 
-    def test_non_empty_whiteboards_protect_old_sessions(self) -> None:
+    def test_legacy_whiteboards_no_longer_protect_old_sessions(self) -> None:
         old = self.make_session(session_id(0))
         (old / "whiteboards.json").write_text(
             json.dumps(
@@ -123,7 +123,7 @@ class PruneSessionsTest(unittest.TestCase):
 
         prune_sessions(self.root, limit=10)
 
-        self.assertIn(old.name, self.names())
+        self.assertNotIn(old.name, self.names())
 
     def test_unreadable_annotations_count_as_protected(self) -> None:
         old = self.make_session(session_id(0))

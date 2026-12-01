@@ -87,7 +87,7 @@ class SessionContractTest(unittest.TestCase):
             [snapshot["file"] for snapshot in detail["snapshots"]], [SNAPSHOT]
         )
 
-    def test_web_reads_the_same_annotation_and_whiteboard_documents(
+    def test_web_reads_the_same_annotation_document_and_refuses_whiteboards(
         self,
     ) -> None:
         status, _, payload = self.harness.json(
@@ -107,11 +107,8 @@ class SessionContractTest(unittest.TestCase):
         status, _, payload = self.harness.json(
             "GET", f"/api/sessions/{SESSION_NAME}/whiteboards"
         )
-        self.assertEqual(status, 200)
-        self.assertEqual(
-            payload["whiteboards"],
-            {"schema": "lvgl-verify-loop-whiteboards-v1", "whiteboards": []},
-        )
+        self.assertEqual(status, 404)
+        self.assertEqual(payload["error"]["code"], "not_found")
 
     def test_retention_sees_the_same_session_name_and_status(self) -> None:
         make_summary_session(
@@ -198,26 +195,10 @@ class FileLayoutConstantsTest(unittest.TestCase):
         )
 
     def test_web_reads_follow_the_shared_names(self) -> None:
-        whiteboards = {
-            "schema": "lvgl-verify-loop-whiteboards-v1",
-            "whiteboards": [
-                {
-                    "id": "wb1",
-                    "scope": {"kind": "global"},
-                    "text": "keep the dark theme",
-                    "labels": [],
-                    "objects": {},
-                    "confirmed": True,
-                }
-            ],
-        }
         with (
             mock.patch.object(session_schema, "FRAMES_DIR", "frames-b3"),
             mock.patch.object(
                 session_schema, "ANNOTATIONS_FILE", "notes-b3.json"
-            ),
-            mock.patch.object(
-                session_schema, "WHITEBOARDS_FILE", "boards-b3.json"
             ),
             mock.patch.object(
                 session_schema, "MANIFEST_FILE", "session-b3.json"
@@ -229,9 +210,6 @@ class FileLayoutConstantsTest(unittest.TestCase):
             )
             (self.session / "manifest.json").rename(
                 self.session / "session-b3.json"
-            )
-            (self.session / "boards-b3.json").write_text(
-                json.dumps(whiteboards), encoding="utf-8"
             )
 
             harness = WebHarness(self.root)
@@ -257,15 +235,6 @@ class FileLayoutConstantsTest(unittest.TestCase):
             self.assertEqual(
                 [note["id"] for note in payload["annotations"]["notes"]],
                 ["n1"],
-            )
-
-            status, _, payload = harness.json(
-                "GET", f"/api/sessions/{SESSION_NAME}/whiteboards"
-            )
-            self.assertEqual(status, 200)
-            self.assertEqual(
-                [item["id"] for item in payload["whiteboards"]["whiteboards"]],
-                ["wb1"],
             )
 
 

@@ -12,7 +12,6 @@ SESSION_DIR_RE = session_schema.SESSION_ID_RE
 DISCARDED_STATUSES = frozenset({"build_error"})
 PROTECTED_FILES = (
     (session_schema.ANNOTATIONS_FILE, "notes"),
-    (session_schema.WHITEBOARDS_FILE, "whiteboards"),
 )
 
 

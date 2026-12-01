@@ -276,15 +276,6 @@ class LiveWriteGuardTest(unittest.TestCase):
             "text": "写守卫",
         }
 
-    def _whiteboard(self) -> dict:
-        return {
-            "scope": {"kind": "global"},
-            "text": "写守卫",
-            "labels": [],
-            "objects": {"version": "5.3.0", "objects": []},
-            "confirmed": True,
-        }
-
     def _binding(self) -> dict:
         return {
             "app": "coffee",
@@ -326,21 +317,6 @@ class LiveWriteGuardTest(unittest.TestCase):
             f"/api/sessions/{self.session.name}/annotations/n1",
         )
 
-    def test_whiteboard_write_is_refused_while_live(self) -> None:
-        self._start_live()
-        self._assert_refused(
-            "POST",
-            f"/api/sessions/{self.session.name}/whiteboards",
-            payload=self._whiteboard(),
-        )
-
-    def test_whiteboard_delete_is_refused_while_live(self) -> None:
-        self._start_live()
-        self._assert_refused(
-            "DELETE",
-            f"/api/sessions/{self.session.name}/whiteboards/w1",
-        )
-
     def test_bindings_write_is_refused_while_live(self) -> None:
         self._start_live()
         self._assert_refused(
@@ -369,7 +345,6 @@ class LiveWriteGuardTest(unittest.TestCase):
             f"/api/sessions/{self.session.name}/annotations",
             f"/api/sessions/{self.session.name}/bindings",
             f"/api/sessions/{self.session.name}/objects?frame=1",
-            f"/api/sessions/{self.session.name}/whiteboards",
         ):
             status, _, payload = self.harness.json("GET", path)
             self.assertEqual(status, 200, path)

@@ -19,7 +19,7 @@ from control.recording import Recording
 from control.runtime import Runtime
 
 from scenario import scenario_index
-from . import page_render, replay_model, whiteboards
+from . import page_render, replay_model
 from .annotations import AnnotationError, delete_note, write_note
 from .live_session import (
     LiveError,
@@ -30,7 +30,6 @@ from .urls import page_url
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_BODY_BYTES = 1024 * 1024
-WHITEBOARD_BODY_BYTES = 12 * 1024 * 1024
 ANNOTATION_BODY_BYTES = 12 * 1024 * 1024
 BINDINGS_BODY_BYTES = 1024 * 1024
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -84,12 +83,6 @@ ANNOTATION_ERROR_STATUS = {
     "invalid_annotation": 400,
     "region_image_error": 400,
     "unknown_annotation": 404,
-}
-WHITEBOARD_ERROR_STATUS = {
-    "invalid_whiteboard": 400,
-    "whiteboards_unreadable": 409,
-    "whiteboards_write_error": 500,
-    "unknown_whiteboard": 404,
 }
 CSP = (
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
@@ -508,50 +501,6 @@ class WebApp:
         return HTTPStatus.OK, {
             "annotations": document,
             "deleted": note_id,
-        }
-
-    def whiteboards_payload(self, session_id: str) -> dict[str, Any]:
-        recording = self.open_recording(session_id)
-        try:
-            return {"whiteboards": whiteboards.read_whiteboards(recording)}
-        except whiteboards.WhiteboardError as exc:
-            status = WHITEBOARD_ERROR_STATUS.get(
-                exc.code, HTTPStatus.BAD_REQUEST
-            )
-            raise HttpError(status, exc.code, str(exc)) from exc
-
-    def save_whiteboard(
-        self, session_id: str, payload: dict[str, Any]
-    ) -> tuple[int, dict[str, Any]]:
-        self._reject_write_while_live()
-        recording = self.open_recording(session_id)
-        try:
-            document, item = whiteboards.save_whiteboard(recording, payload)
-        except whiteboards.WhiteboardError as exc:
-            status = WHITEBOARD_ERROR_STATUS.get(
-                exc.code, HTTPStatus.BAD_REQUEST
-            )
-            raise HttpError(status, exc.code, str(exc)) from exc
-        return HTTPStatus.CREATED, {
-            "whiteboards": document,
-            "whiteboard": item,
-        }
-
-    def delete_whiteboard(
-        self, session_id: str, whiteboard_id: str
-    ) -> tuple[int, dict[str, Any]]:
-        self._reject_write_while_live()
-        recording = self.open_recording(session_id)
-        try:
-            document = whiteboards.delete_whiteboard(recording, whiteboard_id)
-        except whiteboards.WhiteboardError as exc:
-            status = WHITEBOARD_ERROR_STATUS.get(
-                exc.code, HTTPStatus.BAD_REQUEST
-            )
-            raise HttpError(status, exc.code, str(exc)) from exc
-        return HTTPStatus.OK, {
-            "whiteboards": document,
-            "deleted": whiteboard_id,
         }
 
     def objects_payload(

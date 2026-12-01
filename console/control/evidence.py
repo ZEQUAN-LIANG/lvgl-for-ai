@@ -39,7 +39,6 @@ INDEX_FIELDS = (
     "snapshots",
     "clicks",
     "annotations",
-    "whiteboards",
     "objects",
     "bindings",
     "error",
@@ -82,7 +81,6 @@ def session_index(
     inputs = [row for row in rows if row.get("type") == "input"]
     waits = sum(1 for row in rows if row.get("type") == "wait")
     annotations = _annotations(root, compact)
-    whiteboards = _whiteboards(root)
     objects_view = _objects(root)
     bindings_view = _bindings(root, manifest, objects_view, compact)
     end = _end_row(rows)
@@ -114,7 +112,6 @@ def session_index(
             "clicks": len(clicks),
             "drags": drags,
             "annotations": annotations["count"],
-            "whiteboards": whiteboards["count"],
             "objects": objects_view["frames"],
             "bindings": bindings_view["count"],
             "checks": _checks(manifest),
@@ -145,7 +142,6 @@ def session_index(
         "snapshots": _snapshots_view(snapshots, compact),
         "clicks": [] if compact else clicks,
         "annotations": annotations,
-        "whiteboards": whiteboards,
         "objects": (
             {"frames": objects_view["frames"]} if compact else objects_view
         ),
@@ -620,45 +616,6 @@ def _annotations(root: Path, compact: bool) -> dict[str, Any]:
                 item.pop(key, None)
         notes.append(item)
     return {"count": len(notes), "notes": notes}
-
-
-def _whiteboards(root: Path) -> dict[str, Any]:
-    path = root / session_schema.WHITEBOARDS_FILE
-    if not path.is_file():
-        return {"count": 0, "pending": 0, "items": []}
-    data = _read_json_object(path)
-    if data is None or not isinstance(data.get("whiteboards"), list):
-        return {
-            "count": 0,
-            "pending": 0,
-            "items": [],
-            "error": "whiteboards_unreadable",
-        }
-    items: list[dict[str, Any]] = []
-    for item in data["whiteboards"]:
-        if not isinstance(item, dict):
-            continue
-        labels = item.get("labels")
-        items.append(
-            {
-                "id": item.get("id"),
-                "scope": (
-                    item.get("scope")
-                    if isinstance(item.get("scope"), dict)
-                    else {}
-                ),
-                "text": item.get("text"),
-                "labels": [
-                    label for label in labels or [] if isinstance(label, str)
-                ]
-                if isinstance(labels, list)
-                else [],
-                "image": _abs_image(root, item.get("image")),
-                "confirmed": item.get("confirmed") is True,
-            }
-        )
-    pending = sum(1 for item in items if not item["confirmed"])
-    return {"count": len(items), "pending": pending, "items": items}
 
 
 def _objects(root: Path) -> dict[str, Any]:

@@ -1542,8 +1542,7 @@ def format_index(index: dict[str, Any]) -> str:
         ),
         (
             f"clicks: {counts['clicks']} drags: {counts['drags']} "
-            f"notes: {counts['annotations']} "
-            f"whiteboards: {counts['whiteboards']}"
+            f"notes: {counts['annotations']}"
         ),
         (
             "checks: "
