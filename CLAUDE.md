@@ -44,7 +44,7 @@ python -I scripts/release_all.py --out dist/release --force-build --json
 
 # 上传 Release 资产（token 只从环境变量读取）
 #   set GITHUB_TOKEN=...   /   set GITEE_TOKEN=...
-python -I scripts/upload_release.py --version 0.2.3 --replace --json
+python -I scripts/upload_release.py --version 0.3.0 --replace --json
 python -I scripts/upload_release.py --dry-run --json
 
 # Gitee → GitHub 强制镜像（分支 + 标签）
