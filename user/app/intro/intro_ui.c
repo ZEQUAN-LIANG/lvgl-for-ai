@@ -560,12 +560,10 @@ static const intro_loop_step_t intro_loop_steps[6] = {
          "Read the evidence:",
          "  frame 000001 \xe2\x80\x94 spacing 16 / 12 px",
          "  annotation #1 \xe2\x80\x94 \xe2\x80\x9cunify to 12px\xe2\x80\x9d",
-         "  whiteboard    \xe2\x80\x94 \xe2\x80\x9csketch the order "
-         "flow\xe2\x80\x9d",
          "",
          "Verdict: rework or accept \xe2\x86\x92 next loop",
      },
-     7},
+     6},
 };
 
 static const int16_t intro_loop_row_y[6] = {161, 219, 292, 364, 437, 510};
