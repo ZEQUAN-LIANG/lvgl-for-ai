@@ -145,5 +145,13 @@ C 代码 `printf` 到 `engine.log`。
   `printf` 到 `engine.log`，再做证据读取。
 - 改过 `user/app/*.c` 后必须用 `--build` 重新构建（需要 GCC）；`--no-build` 只用于
   运行当前 engine。
+- **普通控件不走离屏层**：不用 `transform_*`（缩放/旋转/斜切）、`opa_layered`、非
+  `NORMAL` 的 `blend_mode`、`bitmap_mask_src`、`clip_corner` 给普通控件做视觉效果；
+  这些属性会为对象申请跟随生命周期的离屏层，对象越大、越常重绘代价越高。
+- 图片缩放/旋转用图片自身 API（V9 `lv_image_set_scale` / `lv_image_set_rotation`，V8
+  `lv_img_set_zoom` / `lv_img_set_angle`），文本优先改字号；视觉等效才直接换，否则先
+  说明；没有等价替代就保留并说明代价。版本符号见 `api-nav/<version>.md` 的样式节。
+- 写完视觉代码后跑 `python -I scripts/scan_lvgl_layers.py user/app/` 自查；它只报告
+  位置与取值，不判失败（命中数不是失败信号）。
 - 只改 `user/app/` 与 `user/scenarios/`；不改 `console/`、`bin/` 或会话证据目录。
 - 路径含空格或中文时，命令中的路径要用引号包住。
