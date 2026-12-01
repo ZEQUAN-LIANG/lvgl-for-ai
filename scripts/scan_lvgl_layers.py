@@ -22,6 +22,7 @@ SKIP_DIRS = {
 SOURCE_EXT = (".c", ".h")
 
 NEUTRAL = {
+    "transform_scale": ("256",),
     "transform_scale_x": ("256",),
     "transform_scale_y": ("256",),
     "transform_zoom": ("256",),
@@ -35,6 +36,7 @@ NEUTRAL = {
     "clip_corner": ("false", "0"),
 }
 TRIGGER = {
+    "transform_scale": "transform",
     "transform_scale_x": "transform",
     "transform_scale_y": "transform",
     "transform_zoom": "transform",

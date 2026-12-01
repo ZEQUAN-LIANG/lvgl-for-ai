@@ -66,6 +66,52 @@ class ScanLvglLayersTest(unittest.TestCase):
         )
         self.assertTrue(result.stdout.endswith("scanned 1 files, 2 notices\n"))
 
+    def test_merged_transform_scale_is_reported_but_not_its_axis_forms(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="scan-layers-") as raw:
+            fixture = Path(raw) / "merged.c"
+            fixture.write_text(
+                "void build(lv_obj_t * obj, int32_t scale)\n"
+                "{\n"
+                "    lv_obj_set_style_transform_scale(obj, 256, 0);\n"
+                "    lv_obj_set_style_transform_scale(obj, scale, 0);\n"
+                "    lv_obj_set_style_transform_scale_x(obj, 256, 0);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            result = run_scanner(str(fixture))
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertNotIn("merged.c:3", result.stdout)
+        self.assertIn(
+            "merged.c:4 lv_obj_set_style_transform_scale "
+            "value=scale trigger=transform",
+            result.stdout,
+        )
+        self.assertNotIn("merged.c:5", result.stdout)
+        self.assertTrue(result.stdout.endswith("scanned 1 files, 1 notices\n"))
+
+    def test_ternary_expression_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="scan-layers-") as raw:
+            fixture = Path(raw) / "ternary.c"
+            fixture.write_text(
+                "void build(lv_obj_t * obj, bool flag)\n"
+                "{\n"
+                "    lv_obj_set_style_opa_layered(obj, flag ? 128 : 255, 0);\n"
+                "    lv_obj_set_style_opa_layered(obj, 255, 0);\n"
+                "    lv_obj_set_style_opa_layered(obj, LV_OPA_COVER, 0);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            result = run_scanner(str(fixture))
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn(
+            "ternary.c:3 lv_obj_set_style_opa_layered "
+            "value=flag ? 128 : 255 trigger=opa_layered",
+            result.stdout,
+        )
+        self.assertNotIn("ternary.c:4", result.stdout)
+        self.assertNotIn("ternary.c:5", result.stdout)
+        self.assertTrue(result.stdout.endswith("scanned 1 files, 1 notices\n"))
+
     def test_missing_path_returns_two(self) -> None:
         with tempfile.TemporaryDirectory(prefix="scan-layers-") as raw:
             missing = Path(raw) / "does-not-exist"

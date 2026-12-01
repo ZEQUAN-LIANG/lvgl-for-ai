@@ -200,6 +200,7 @@ engine 在所有版本都链接随包 FreeType 2.13.2 并开启 `LV_USE_FREETYPE
 
 - `console/README.md`：工具用法、环境安装、常见错误、测试、静态检查与格式化。
 - `user/app/GUIDE.md`：写用户应用。
+- `docs/performance/README.md`：避免离屏层的性能规则，以及只报告不判失败的 `scripts/scan_lvgl_layers.py` 扫描器。
 - `docs/skill/`：skill 入口契约 `SKILL.md` 与各版本 `api-nav/`。
 - `chip-adapt/sifli/README.md` / `chip-adapt/docs/sifli.html`：SiFli 适配层与能力边界。
 - `chip-adapt/host/README.md`：ESP32（esptool）与 SiFli（sftool）上位机共享的 host 基础模块与独立烧录页。

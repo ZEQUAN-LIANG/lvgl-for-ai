@@ -26,6 +26,7 @@
 | 样式属性 | 中性值（不报） | 开层原因 |
 |---|---|---|
 | `transform_scale_x` / `transform_scale_y` | `256` | TRANSFORM 整块层 |
+| `transform_scale`（合并 setter，一次设 x/y） | `256` | TRANSFORM 整块层 |
 | `transform_rotation` | `0` | TRANSFORM 整块层 |
 | `transform_skew_x` / `transform_skew_y` | `0` | TRANSFORM 整块层 |
 | `transform_zoom`（V8） | `256` | TRANSFORM 整块层 |
@@ -35,7 +36,7 @@
 | `bitmap_mask_src` | `NULL` | SIMPLE 层 |
 | `clip_corner` | `false` / `0` | 顶/底条带层 |
 
-V8 没有 `transform_skew_*`；V9 没有 `transform_zoom` / `transform_angle`。字面中性值不报，变量与三元表达式一律报（值可能不是中性）。
+V8 没有 `transform_skew_*`；V9 的 `transform_zoom` / `transform_angle` 只是 `lv_api_map_v8.h` 里到 `transform_scale` / `transform_rotation` 的兼容宏，不是独立样式属性。V9 另有合并 setter `lv_obj_set_style_transform_scale()`，一次设 x/y 两轴，非 `256` 同样开层。字面中性值不报，变量与三元表达式一律报（值可能不是中性）。
 
 `clip_corner` 严格来说要圆角大于 0 且带子对象才开层；扫描器不做这个推断（子对象可能跨函数创建），报告里包含三条件未全满足的情况，需自行判断。
 
@@ -44,7 +45,7 @@ V8 没有 `transform_skew_*`；V9 没有 `transform_zoom` / `transform_angle`。
 ### 图片
 
 - 缩放/旋转用图片自己的 API：V9 `lv_image_set_scale` / `lv_image_set_rotation`，V8 `lv_img_set_zoom` / `lv_img_set_angle`。改的是图片绘制参数，不开对象层。
-- 与对象 `transform` 是近似等价，不是逐像素等价：V8 逐像素一致；V9 图片缩放因插值路径不同有可解释差异（实测差异像素约占 3%，集中在图像边缘与内部细节边缘），V9 旋转仅 AA 边缘差异（约 0.3%）。截图门槛、像素级验收前先说明这是近似等价。
+- 与对象 `transform` 是近似等价，不是逐像素等价：V9 图片缩放在插值路径上与 V8 不完全一致，边缘像素会有差异；V9 旋转只有 AA 边缘差异。像素级验收前先说明这是近似等价。
 - 轴点用图片的 pivot（V9 `lv_image_set_pivot` / V8 `lv_img_set_pivot`），不是对象 `transform_pivot_*`。
 - 透明度优先 `img_opa`；整对象淡出用 `opa`。
 - 小图放大到很大时，换更大的源图或预缩放资源，不靠运行时缩放撑分辨率。
