@@ -111,6 +111,22 @@ class ReplayPageTest(unittest.TestCase):
             self.assertIn(needle, html)
         self.assertNotIn('id="annotation-tags"', html)
 
+    def test_page_has_no_whiteboard_surface(self) -> None:
+        _, _, html = self.harness.html("/")
+        for needle in (
+            'id="whiteboard"',
+            'id="wb-save"',
+            'id="wb-ref-list"',
+            'id="wb-ref-block"',
+            'id="wb-open-frame"',
+            'id="wb-open-global"',
+            'wb-overlay',
+            'wb-refs',
+            'whiteboardsUrl',
+            "/whiteboards/",
+        ):
+            self.assertNotIn(needle, html)
+
     def test_engine_log_is_not_rendered_in_the_page(self) -> None:
         _, _, html = self.harness.html("/")
         self.assertNotIn("[app] marker line", html)

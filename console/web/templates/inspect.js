@@ -452,9 +452,6 @@
       closeHelp();
       closeDetail();
       closeCard();
-    } else if (event.key === "w" || event.key === "W") {
-      var opener = document.getElementById("wb-open-frame");
-      if (opener) opener.click();
     } else if (event.key === "?") {
       openHelp();
     }
