@@ -256,6 +256,7 @@ lv_timer_create(tick_cb, 16, NULL);
 - [ ] 只在 9.4+ 使用的代码有版本门
 - [ ] 全局符号带应用前缀或为 `static`
 - [ ] 交互控件已 `app_obj_set_name`，应用根已 `app_set_name`
+- [ ] 普通控件没有用 `transform_*` / `opa_layered` / `bitmap_mask_src` / `clip_corner` 等会开离屏层的样式；写完跑 `python -I scripts/scan_lvgl_layers.py user/app/` 自查（报告不判失败）
 - [ ] `user/scenarios/<name>.json` 顶层写了 `"app": "<name>"`
 - [ ] 构建成功，`manifest.json` 的 `status` 为 `ok`
 - [ ] `engine.log` 有预期状态，`timeline.ndjson` 的 `hit` 指向预期控件

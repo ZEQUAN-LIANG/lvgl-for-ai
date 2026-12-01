@@ -73,3 +73,10 @@ bin\lvgl.cmd assets image --app coffee --input <source.png> --cf ARGB8888
 - `coffee_favorites.c`：按档案重建的收藏网格。
 - `coffee_maintenance.c`：养护程序与补给。
 - `coffee_settings.c`：设置与恢复默认。
+
+## 离屏层保留项
+
+`python -I scripts/scan_lvgl_layers.py user/app/` 在本应用命中一处，视觉必需，保留：
+
+- `coffee_brew.c:360` `lv_obj_set_style_clip_corner`：`build_cup()` 的杯体 `inner` 需要把
+  液面与奶泡两层子对象裁进 8 px 圆角的杯内区域；圆角裁剪是杯型外观的必需部分，不改任何 `.c`。
