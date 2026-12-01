@@ -282,7 +282,7 @@ class ReplayApiTest(unittest.TestCase):
                     method, path, payload=payload
                 )
                 self.assertEqual(status, 404, body)
-                self.assertIn("error", body)
+                self.assertEqual(body["error"]["code"], "not_found")
 
     def test_unknown_paths_and_sessions_are_404_json(self) -> None:
         for path in (
