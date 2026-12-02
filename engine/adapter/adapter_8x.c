@@ -452,6 +452,7 @@ static void read_object_events(const lv_obj_t * obj, adapter_object_t * out)
     out->event_count = total;
     uint32_t limit =
         total < ADAPTER_MAX_EVENTS ? total : (uint32_t)ADAPTER_MAX_EVENTS;
+    if(spec == NULL) return;
     const char * base = (const char *)(const void *)spec->event_dsc;
     for(uint32_t index = 0; index < limit; index++) {
         const adapter_event_dsc_mirror_t * dsc =
