@@ -12,7 +12,7 @@
 | 人 | AI |
 | --- | --- |
 | 给出意图与参考画面 | 写 LVGL 的 C 代码 |
-| 在画面上圈出问题（标注、白板） | 跑场景，读帧、timeline、diff 与日志 |
+| 在画面上圈出问题（标注） | 跑场景，读帧、timeline、diff 与日志 |
 | 给出验收标准 | 按标准自检、自验收、再修正 |
 
 工具不输出 pass/fail；验收标准由人给出。
@@ -22,21 +22,21 @@
 - **真实 LVGL，不需要屏幕。** 一个 headless 宿主里跑六个版本：9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3。
 - **虚拟输入与虚拟时间。** 点击、拖拽、按键、编码器，以及一个确定性的时钟——没有墙钟带来的抖动。
 - **每次运行都留下可回放的证据。** PNG 帧（只存画面变化的帧）、timeline、逐帧 diff bbox、引擎日志。
-- **网页检视台** 在 `127.0.0.1:8765`：实时预览、会话回放，以及直接在真实画面上圈问题的标注与白板工具。
+- **网页检视台** 在 `127.0.0.1:8765`：实时预览、会话回放，以及直接在真实画面上圈问题的标注工具。
 - **没有对象树、没有 `inspect`、没有 `set`。** 精确的内部状态由你的 C 代码 `printf` 到 `engine.log`，和其他产物一样进入证据。
 - **以 skill 形式发布。** 一个 zip 带齐六个版本的预编译 LVGL 库与 engine；运行只需要 Python 3.9+。
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/ZEQUAN-LIANG/lvgl-for-ai/releases) 或 [Gitee Releases](https://gitee.com/liang-zequan/lvgl-for-ai/releases) 下载 0.2.3 的包：
+从 [GitHub Releases](https://github.com/ZEQUAN-LIANG/lvgl-for-ai/releases) 或 [Gitee Releases](https://gitee.com/liang-zequan/lvgl-for-ai/releases) 下载 0.3.0 的包：
 
-- `lvgl-verify-loop-0.2.3-full-win64.zip` —— 六个 LVGL 版本与 viewer。
-- `lvgl-verify-loop-0.2.3-full-sifli-win64.zip` —— 上面的完整包再加 SiFli 工具。
+- `lvgl-verify-loop-0.3.0-full-win64.zip` —— 六个 LVGL 版本与 viewer。
+- `lvgl-verify-loop-0.3.0-full-sifli-win64.zip` —— 上面的完整包再加 SiFli 工具。
 
 解压成 Claude Code 的个人 skill（Windows PowerShell）：
 
 ```powershell
-Expand-Archive .\lvgl-verify-loop-0.2.3-full-win64.zip "$env:USERPROFILE\.claude\skills"
+Expand-Archive .\lvgl-verify-loop-0.3.0-full-win64.zip "$env:USERPROFILE\.claude\skills"
 ```
 
 zip 里只有一层 `lvgl-verify-loop\`，所以解压后就是 `%USERPROFILE%\.claude\skills\lvgl-verify-loop\SKILL.md`。只给单个项目用，就解压到该项目的 `.claude\skills\`。右键 → **全部解压缩**同样可以。
@@ -84,14 +84,13 @@ user/sessions/<id>/
   engine.log             # 运行日志，精确状态由 C 代码 printf 到这里
   build.log              # 实际构建命令与编译器输出
   annotations.json       # 人的标注（可选）
-  whiteboards.json       # 人的白板（可选；图片在 whiteboards/）
 ```
 
 `status: ok` 只表示这次会话正常结束了，不代表界面正确。是否满足验收标准，由人判定。
 
 三样东西对齐，修改才能有的放矢，而不是靠猜：
 
-- **标注与白板** —— `annotations.json`、`whiteboards.json` 里的帧号、bbox、范围、文字与 labels。白板支持单帧、时间区间与全局三种范围，并且始终要求带文字或 labels，图像和文字一起交给 AI。
+- **标注** —— `annotations.json` 里的帧号、bbox、范围与文字。单帧或时间区间，图像和文字一起交给 AI。
 - **你的代码** —— `user/app/**/*.c` 是唯一源码真源；控件创建、`lv_obj_add_event_cb` 事件绑定与状态都在 C 里。
 - **运行轨迹** —— `timeline.ndjson` 记录每次输入命中的对象名与类型（`hit` / `hit_class`），`frame_diffs.ndjson` 记录画面变化 bbox。
 
@@ -164,7 +163,7 @@ python -I console/entrypoints/serve.py --open
 ## 版本
 
 - 宿主默认 LVGL 9.6，用于日常预览与取证；随包 `intro` 应用按 9.4+ 编写。
-- 0.2.3 只发布两个 zip：`full` 带全部六个 LVGL 版本和 engine；`full-sifli` 再加 SiFli 工具。没有逐版本下载步骤。
+- 0.3.0 只发布两个 zip：`full` 带全部六个 LVGL 版本和 engine；`full-sifli` 再加 SiFli 工具。没有逐版本下载步骤。
 - 随包 LVGL 库用 GCC 15.2.0 导出；走预编译路径重新编译用户 C 时需要同一个 GCC 版本。CMake/Ninja 只在从 LVGL 源码构建时需要。
 - 查看版本，或只在自定义构建时使用源码安装：
 

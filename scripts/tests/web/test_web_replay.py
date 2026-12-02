@@ -100,21 +100,32 @@ class ReplayPageTest(unittest.TestCase):
             'id="draw-canvas"',
             'id="draw-tools"',
             'id="draw-colors"',
-            'id="wb-colors"',
             'data-draw-color="#00c8ff"',
             'id="range-start"',
             'id="range-start-chip"',
             'data-draw-tool="paint"',
             'src="/static/fabric.min.js"',
-            'id="whiteboard"',
-            'id="wb-save"',
-            'id="wb-ref-list"',
             'id="snapshots"',
             f"/api/sessions/{SESSION_ID}/annotations",
         ):
             self.assertIn(needle, html)
         self.assertNotIn('id="annotation-tags"', html)
-        self.assertNotIn('id="wb-confirm"', html)
+
+    def test_page_has_no_whiteboard_surface(self) -> None:
+        _, _, html = self.harness.html("/")
+        for needle in (
+            'id="whiteboard"',
+            'id="wb-save"',
+            'id="wb-ref-list"',
+            'id="wb-ref-block"',
+            'id="wb-open-frame"',
+            'id="wb-open-global"',
+            'wb-overlay',
+            'wb-refs',
+            'whiteboardsUrl',
+            "/whiteboards/",
+        ):
+            self.assertNotIn(needle, html)
 
     def test_engine_log_is_not_rendered_in_the_page(self) -> None:
         _, _, html = self.harness.html("/")
@@ -229,7 +240,10 @@ class ReplayApiTest(unittest.TestCase):
         self.assertIn("[app] marker line", payload["log_tail"])
         self.assertFalse(payload["log_truncated"])
 
-    def test_frames_and_snapshots_are_served_byte_for_byte(self) -> None:
+    def test_frames_snapshots_and_regions_are_served_byte_for_byte(self) -> None:
+        regions = self.session / "regions"
+        regions.mkdir()
+        write_png_rgb(regions / "001_region.png", 2, 2, [(7, 7, 7)] * 4)
         cases = [
             (
                 f"/frames/{SESSION_ID}/000001.png",
@@ -239,6 +253,10 @@ class ReplayApiTest(unittest.TestCase):
                 f"/snapshots/{SESSION_ID}/001_after_click.png",
                 self.session / "snapshots" / "001_after_click.png",
             ),
+            (
+                f"/regions/{SESSION_ID}/001_region.png",
+                regions / "001_region.png",
+            ),
         ]
         for url, path in cases:
             with self.subTest(url=url):
@@ -246,6 +264,25 @@ class ReplayApiTest(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertIn("image/png", headers["Content-Type"].lower())
                 self.assertEqual(body, path.read_bytes())
+
+    def test_whiteboard_api_and_static_prefix_are_gone(self) -> None:
+        cases = [
+            ("GET", f"/api/sessions/{SESSION_ID}/whiteboards", None),
+            (
+                "POST",
+                f"/api/sessions/{SESSION_ID}/whiteboards",
+                {"scope": {"kind": "global"}, "text": "gone"},
+            ),
+            ("DELETE", f"/api/sessions/{SESSION_ID}/whiteboards/wb-1", None),
+            ("GET", f"/whiteboards/{SESSION_ID}/wb-1.png", None),
+        ]
+        for method, path, payload in cases:
+            with self.subTest(method=method, path=path):
+                status, _, body = self.harness.json(
+                    method, path, payload=payload
+                )
+                self.assertEqual(status, 404, body)
+                self.assertEqual(body["error"]["code"], "not_found")
 
     def test_unknown_paths_and_sessions_are_404_json(self) -> None:
         for path in (

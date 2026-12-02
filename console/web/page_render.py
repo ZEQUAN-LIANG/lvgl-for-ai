@@ -301,15 +301,6 @@ def _render_replay(model: ReplayModel, live_state: str | None = None) -> str:
         </div>
         <ul id="annotation-list" class="notes">{_render_notes(model.note_views(), model.annotations_error)}</ul>
       </section>
-      <section class="side-block" id="wb-ref-block">
-        <div class="side-head"><span class="index">04</span><h3>白板参考</h3>
-          <span class="side-actions">
-            <button id="wb-open-frame" type="button" class="mini-btn">当前帧白板</button>
-            <button id="wb-open-global" type="button" class="mini-btn">全局白板</button>
-          </span>
-        </div>
-        <div id="wb-ref-list" class="wb-refs"><p class="hint">当前帧没有白板说明。</p></div>
-      </section>
       <section class="side-block live-note">
         <p class="hint">测试预览不保存会话；「录制」会保存。要标注就在录制里操作，停止录制后会自动打开回放并定位到最后一帧。</p>
       </section>
@@ -318,55 +309,8 @@ def _render_replay(model: ReplayModel, live_state: str | None = None) -> str:
       </section>
     </aside>
   </div>
-  <div class="wb-overlay" id="whiteboard" hidden>
-    <div class="wb-panel">
-      <div class="wb-head">
-        <h3>白板说明</h3>
-        <div class="wb-scope" id="wb-scope-btns" role="group" aria-label="白板作用域">
-          <button type="button" data-wb-scope="frame" class="on">这一帧</button>
-          <button type="button" data-wb-scope="range">这一段</button>
-          <button type="button" data-wb-scope="global">全局</button>
-        </div>
-        <span class="hint" id="wb-scope-label"></span>
-        <button id="wb-close" type="button" class="ghost-btn">关闭</button>
-      </div>
-      <div class="wb-tools" id="wb-tools">
-        <button type="button" data-wb-tool="paint" class="on" title="画笔">画笔</button>
-        <button type="button" data-wb-tool="rect" title="矩形">矩形</button>
-        <button type="button" data-wb-tool="ellipse" title="椭圆">椭圆</button>
-        <button type="button" data-wb-tool="arrow" title="箭头">箭头</button>
-        <button type="button" data-wb-tool="line" title="直线">直线</button>
-        <button type="button" data-wb-tool="highlight" title="高亮">高亮</button>
-        <button type="button" data-wb-tool="text" title="文字">文字</button>
-        <span class="small">颜色</span>
-        <div class="color-palette" id="wb-colors" role="group" aria-label="白板颜色">
-          <button type="button" data-wb-color="#00c8ff" style="--swatch: #00c8ff" title="青色" aria-label="青色"></button>
-          <button type="button" data-wb-color="#3ddc84" style="--swatch: #3ddc84" title="绿色" aria-label="绿色"></button>
-          <button type="button" data-wb-color="#ffd400" style="--swatch: #ffd400" title="黄色" aria-label="黄色"></button>
-          <button type="button" data-wb-color="#ff8a3d" style="--swatch: #ff8a3d" title="橙色" aria-label="橙色"></button>
-          <button type="button" data-wb-color="#e5484d" style="--swatch: #e5484d" title="红色" aria-label="红色"></button>
-          <button type="button" data-wb-color="#ff5ccf" style="--swatch: #ff5ccf" title="品红" aria-label="品红"></button>
-          <button type="button" data-wb-color="#ffffff" style="--swatch: #ffffff" title="白色" aria-label="白色"></button>
-          <button type="button" data-wb-color="#111111" class="on" style="--swatch: #111111" title="黑色" aria-label="黑色"></button>
-        </div>
-        <label class="small">笔粗 <input id="wb-size" type="range" min="2" max="16" value="4"></label>
-        <label class="small">字号 <input id="wb-font-size" type="number" min="10" max="72" value="20"></label>
-        <button id="wb-undo" type="button" class="mini-btn">撤销</button>
-        <button id="wb-redo" type="button" class="mini-btn">重做</button>
-        <button id="wb-clear" type="button" class="mini-btn">清空</button>
-      </div>
-      <div class="wb-stage"><canvas id="wb-canvas" width="800" height="480"></canvas></div>
-      <label class="field">一句话说明
-        <textarea id="wb-text" rows="2" placeholder="AI 主要读这段文字和画布上的文字，图形只是辅助"></textarea>
-      </label>
-      <div class="wb-foot">
-        <span id="wb-status" class="hint" role="status"></span>
-        <button id="wb-save" type="button" class="primary-btn">保存</button>
-      </div>
-    </div>
-  </div>
   <section class="timeline-block replay-only">
-    <div class="side-head"><span class="index">05</span><h3>时间线</h3><span class="side-note">点击帧行跳转</span></div>
+    <div class="side-head"><span class="index">04</span><h3>时间线</h3><span class="side-note">点击帧行跳转</span></div>
     <div class="table-wrap">
       <table id="timeline">
         <thead><tr><th>类型</th><th>帧</th><th>时间</th><th>详情</th></tr></thead>
@@ -591,11 +535,6 @@ def _model_json(replay: ReplayModel | None) -> str:
         ),
         "annotationsUrl": (
             urls.annotations_url(replay.session_id)
-            if replay and replay.session_id
-            else None
-        ),
-        "whiteboardsUrl": (
-            urls.whiteboards_url(replay.session_id)
             if replay and replay.session_id
             else None
         ),

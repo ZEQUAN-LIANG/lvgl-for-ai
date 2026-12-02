@@ -698,34 +698,6 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
 .help-list { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12px; }
 .help-list kbd { justify-self: start; font-size: 10px; padding: 1px 5px; }
 
-.wb-panel { width: min(1000px, 100%); }
-.wb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.wb-head h3 { font-size: 14px; }
-.wb-scope-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 3px; }
-.wb-scope-seg button { height: 25px; padding: 0 .55rem; border: 0; border-right: 1px solid var(--line-strong); background: #232323; color: var(--muted); font-size: 11px; }
-.wb-scope-seg button:last-child { border-right: 0; }
-.wb-scope-seg button.on { background: var(--accent); color: #fff; }
-.wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.wb-tools button { height: 25px; padding: 0 .45rem; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
-.wb-tools button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.wb-tools .palette button {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  background: var(--swatch);
-  border: 1px solid rgba(255, 255, 255, .28);
-  border-radius: 50%;
-}
-.wb-tools .palette button.on { box-shadow: 0 0 0 2px #181818, 0 0 0 3px var(--accent); }
-.wb-tools .small { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
-.wb-tools input[type="range"] { width: 62px; }
-.wb-tools input[type="number"] { width: 44px; height: 24px; padding: 0 3px; background: #232323; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: 11px; }
-.wb-stage { align-self: center; max-width: 100%; overflow: hidden; background: #fff; border-radius: 4px; }
-.wb-stage canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; }
-#wb-text { width: 100%; min-height: 2.6rem; padding: 6px 8px; background: #232323; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); font-size: 12px; resize: vertical; }
-.wb-foot { display: flex; align-items: center; gap: 8px; }
-.wb-foot .hint { margin: 0 auto 0 0; }
-
 .timeline-block { padding: 0 14px 14px; }
 .table-wrap { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
 #timeline { width: 100%; border-collapse: collapse; font-size: 11px; }
@@ -886,9 +858,9 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
           <div class="side-head"><span class="index">01</span><h3>标注</h3><span class="side-note">B</span></div>
           <div id="draw-body"></div>
         </section>
-        <section class="side-block side-wb">
-          <div class="side-head"><span class="index">02</span><h3>白板与证据</h3></div>
-          <div id="wb-body"></div>
+        <section class="side-block side-diff">
+          <div class="side-head"><span class="index">02</span><h3>诊断覆盖</h3></div>
+          <div id="diff-body"></div>
         </section>
       </aside>
     </div>
@@ -906,7 +878,7 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
 
   <footer class="colophon">
     <span>LVGL 检视台 · 单页原型</span>
-    <span>普通标注、事件标注与白板都在同一页；判定由人给出。</span>
+    <span>普通标注与事件标注都在同一页；判定由人给出。</span>
   </footer>
 </main>
 
@@ -920,31 +892,11 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
     <p class="hint" style="margin:0">普通标注只画画面，不显示对象和事件；事件标注只查事件、写业务描述和评论，不显示画面标注。两者用 <kbd>Tab</kbd> 切换。</p>
     <div class="help-list">
       <kbd>Tab</kbd><span>切换 普通标注 / 事件标注</span>
-      <kbd>W</kbd><span>打开 / 关闭白板</span>
       <kbd>[ ]</kbd><span>上一帧 / 下一帧（也可用 ← →）</span>
       <kbd>?</kbd><span>打开这个帮助</span>
-      <kbd>Esc</kbd><span>依次关闭浮层、详情、白板</span>
+      <kbd>Esc</kbd><span>依次关闭浮层、详情</span>
     </div>
     <p class="hint">输入框里按这些键不会触发模式切换。</p>
-  </div>
-</div>
-
-<div class="modal" id="whiteboard-modal" hidden>
-  <div class="modal-panel wb-panel" role="dialog" aria-modal="true" aria-labelledby="wb-title">
-    <div class="wb-head">
-      <h3 id="wb-title">白板说明</h3>
-      <div class="wb-scope-seg" id="wb-scope" role="group" aria-label="白板作用域">
-        <button type="button" data-wb-scope="frame" class="on">这一帧</button>
-        <button type="button" data-wb-scope="range">这一段</button>
-        <button type="button" data-wb-scope="global">全局</button>
-      </div>
-      <span class="hint" id="wb-scope-label"></span>
-      <button class="icon-btn" type="button" data-close-modal aria-label="关闭">×</button>
-    </div>
-    <div class="wb-tools" id="wb-tools"></div>
-    <div class="wb-stage"><canvas id="wb-canvas" width="800" height="480" aria-label="白板画布"></canvas></div>
-    <textarea id="wb-text" rows="2" placeholder="一句话说明：AI 主要读这段文字和画布上的文字，图形只是辅助"></textarea>
-    <div class="wb-foot"><span class="hint" id="wb-status" role="status"></span><button class="primary-btn" type="button" data-wb-save>保存白板</button></div>
   </div>
 </div>
 
@@ -1153,25 +1105,7 @@ const state = {
   drawColor: "#00c8ff",
   drawWidth: 6,
   drawFont: 18,
-  drawText: "这里不对",
-  whiteboards: [
-    { id: "w1", scope: "global", frame: null, range: null, text: "整体风格：暗色卡片；关注按钮点击后必须切换为「已关注」。", shapes: [] }
-  ],
-  wb: {
-    open: false,
-    editId: null,
-    scope: "frame",
-    tool: "paint",
-    color: "#111111",
-    width: 4,
-    font: 20,
-    text: "",
-    textLabel: "说明",
-    shapes: [],
-    drawing: null,
-    undo: [],
-    redo: []
-  }
+  drawText: "这里不对"
 };
 
 const $ = function (id) { return document.getElementById(id); };
@@ -1318,7 +1252,7 @@ function updateModeBar() {
   } else {
     setIndex(".side-object .index", "01");
   }
-  setIndex(".side-wb .index", "02");
+  setIndex(".side-diff .index", "02");
   setIndex(".timeline-block .index", "03");
 }
 function updateFrameUi() {
@@ -1461,26 +1395,9 @@ function renderDrawSide() {
   html += '<div style="margin-top:8px"><div class="smallline">已保存标注 <span class="grow"></span><span>' + state.annotations.length + " 条</span></div>" + notesListHtml(0) + "</div>";
   el.innerHTML = html;
 }
-function wbScopeLabel(scope, frame) {
-  if (scope === "frame") return "帧 " + (frame == null ? state.frame : frame);
-  if (scope === "range") return "帧 8–14";
-  return "所有帧";
-}
-function renderWbRefs() {
-  const el = $("wb-body");
-  let html = '<div class="row"><button type="button" class="mini-btn" data-wb-open="frame">当前帧白板</button>' +
-    '<button type="button" class="mini-btn" data-wb-open="global">全局白板</button></div>';
-  if (!state.whiteboards.length) {
-    html += '<p class="empty">还没有白板。</p>';
-  } else {
-    html += '<div class="notelist">' + state.whiteboards.map(function (w) {
-      return '<button type="button" class="notecard" data-wb-item="' + esc(w.id) + '">' +
-        '<span class="note-meta"><span>' + esc(wbScopeLabel(w.scope, w.frame)) + "</span></span>" +
-        '<span class="note-text">' + esc(w.text || "（只有图形）") + "</span></button>";
-    }).join("") + "</div>";
-  }
-  html += '<label class="toggle"><input type="checkbox" id="diff-toggle"' + (state.showDiff ? " checked" : "") + "> 显示只读像素 diff（仅证据，不判定）</label>";
-  el.innerHTML = html;
+function renderDiffSide() {
+  const el = $("diff-body");
+  el.innerHTML = '<label class="toggle"><input type="checkbox" id="diff-toggle"' + (state.showDiff ? " checked" : "") + "> 显示只读像素 diff（仅证据，不判定）</label>";
 }
 
 function refresh() {
@@ -1492,7 +1409,7 @@ function refresh() {
   renderAllOutlines();
   renderObjectSide();
   renderDrawSide();
-  renderWbRefs();
+  renderDiffSide();
   updateDiff();
   canvas.hidden = state.mode !== "draw";
   redrawAnnotations();
@@ -1829,82 +1746,6 @@ function jumpNote(id) {
   toast("跳转到帧 " + a.frame + " 的标注");
 }
 
-const WB_TOOLS = [["paint", "画笔"], ["rect", "矩形"], ["ellipse", "椭圆"], ["arrow", "箭头"], ["line", "直线"], ["highlight", "高亮"], ["text", "文字"]];
-const WB_COLORS = ["#00c8ff", "#3ddc84", "#ffd400", "#ff8a3d", "#e5484d", "#ff5ccf", "#ffffff", "#111111"];
-function renderWbTools() {
-  const el = $("wb-tools");
-  let html = WB_TOOLS.map(function (t) {
-    return '<button type="button" data-wb-tool="' + t[0] + '"' + (state.wb.tool === t[0] ? ' class="on"' : "") + ">" + t[1] + "</button>";
-  }).join("");
-  html += '<span class="small">颜色</span>' + colorsHtml(WB_COLORS, state.wb.color, "data-wb-color");
-  html += '<input id="wb-text-input" class="textline" value="' + esc(state.wb.textLabel) + '" aria-label="白板文字内容">';
-  html += '<label class="small">笔粗 <input id="wb-size" type="range" min="2" max="16" value="' + state.wb.width + '"></label>';
-  html += '<label class="small">字号 <input id="wb-font" type="number" min="10" max="72" value="' + state.wb.font + '"></label>';
-  html += '<button type="button" data-wb-undo>撤销</button><button type="button" data-wb-redo>重做</button><button type="button" data-wb-clear>清空</button>';
-  el.innerHTML = html;
-}
-function updateWbScopeUi() {
-  document.querySelectorAll("[data-wb-scope]").forEach(function (b) {
-    b.classList.toggle("on", b.getAttribute("data-wb-scope") === state.wb.scope);
-  });
-  $("wb-scope-label").textContent = wbScopeLabel(state.wb.scope, state.frame);
-}
-function redrawWhiteboard() {
-  const c = $("wb-canvas").getContext("2d");
-  const w = $("wb-canvas").width;
-  const h = $("wb-canvas").height;
-  c.fillStyle = "#ffffff";
-  c.fillRect(0, 0, w, h);
-  state.wb.shapes.concat(state.wb.drawing ? [state.wb.drawing] : []).forEach(function (s) {
-    drawShape(c, s);
-  });
-}
-function openWhiteboard(scope, item) {
-  hidePopover();
-  state.wb.scope = scope || "frame";
-  state.wb.open = true;
-  state.wb.editId = item ? item.id : null;
-  if (!item) {
-    item = state.whiteboards.find(function (w) {
-      return w.scope === state.wb.scope && (state.wb.scope !== "frame" || w.frame === state.frame);
-    });
-  }
-  state.wb.shapes = item ? JSON.parse(JSON.stringify(item.shapes || [])) : [];
-  state.wb.text = item ? item.text : "";
-  state.wb.undo = [];
-  state.wb.redo = [];
-  state.wb.drawing = null;
-  $("wb-text").value = state.wb.text;
-  $("wb-status").textContent = item ? "正在编辑已保存的白板。" : "新白板；保存后会出现在右侧「白板与证据」。";
-  $("whiteboard-modal").hidden = false;
-  renderWbTools();
-  updateWbScopeUi();
-  redrawWhiteboard();
-}
-function closeWhiteboard() {
-  $("whiteboard-modal").hidden = true;
-  state.wb.open = false;
-  state.wb.drawing = null;
-}
-function saveWhiteboard() {
-  const text = $("wb-text").value.trim();
-  const shapes = state.wb.shapes;
-  if (!text && !shapes.length) { $("wb-status").textContent = "先画几笔或写一句说明。"; return; }
-  const existing = state.wb.editId ? state.whiteboards.find(function (w) { return w.id === state.wb.editId; }) : null;
-  const item = existing || { id: "w" + Date.now() };
-  item.scope = state.wb.scope;
-  item.frame = state.wb.scope === "frame" ? state.frame : null;
-  item.range = state.wb.scope === "range" ? [8, 14] : null;
-  item.text = text;
-  item.shapes = JSON.parse(JSON.stringify(shapes));
-  if (!existing) state.whiteboards.push(item);
-  state.wb.editId = item.id;
-  state.wb.text = text;
-  $("wb-status").textContent = "已保存。";
-  renderWbRefs();
-  toast("白板已保存");
-}
-
 stage.addEventListener("pointermove", function (e) {
   if (state.mode !== "event") { hideHover(); return; }
   const p = stagePoint(e);
@@ -1960,43 +1801,6 @@ canvas.addEventListener("pointermove", function (e) {
 canvas.addEventListener("pointerup", function () { commitDrawing(); });
 canvas.addEventListener("pointercancel", function () { state.drawing = null; redrawAnnotations(); });
 
-const wbCanvas = $("wb-canvas");
-wbCanvas.addEventListener("pointerdown", function (e) {
-  e.preventDefault();
-  try { wbCanvas.setPointerCapture(e.pointerId); } catch (err) { }
-  state.wb.undo.push(JSON.stringify(state.wb.shapes));
-  state.wb.redo = [];
-  const p = canvasPoint(e, wbCanvas, wbCanvas.width, wbCanvas.height);
-  if (state.wb.tool === "text") {
-    state.wb.shapes.push({ tool: "text", color: state.wb.color, width: state.wb.font, points: [[p.x, p.y]], text: state.wb.textLabel || "说明" });
-    redrawWhiteboard();
-    return;
-  }
-  state.wb.drawing = { tool: state.wb.tool, color: state.wb.color, width: state.wb.width, points: [[p.x, p.y]], text: "" };
-  redrawWhiteboard();
-});
-wbCanvas.addEventListener("pointermove", function (e) {
-  if (!state.wb.drawing) return;
-  const p = canvasPoint(e, wbCanvas, wbCanvas.width, wbCanvas.height);
-  if (state.wb.drawing.tool === "paint") {
-    state.wb.drawing.points.push([p.x, p.y]);
-  } else {
-    state.wb.drawing.points[1] = [p.x, p.y];
-  }
-  redrawWhiteboard();
-});
-wbCanvas.addEventListener("pointerup", function () {
-  const d = state.wb.drawing;
-  if (!d) return;
-  if (d.points.length > 1) state.wb.shapes.push(d);
-  state.wb.drawing = null;
-  redrawWhiteboard();
-});
-wbCanvas.addEventListener("pointercancel", function () {
-  state.wb.drawing = null;
-  redrawWhiteboard();
-});
-
 document.addEventListener("click", function (e) {
   const t = e.target;
   if (t.closest("[data-pop-close]")) { hidePopover(); return; }
@@ -2004,12 +1808,10 @@ document.addEventListener("click", function (e) {
   if (t.closest("[data-close-modal]")) {
     const modal = t.closest(".modal");
     if (modal) modal.hidden = true;
-    if (modal && modal.id === "whiteboard-modal") state.wb.open = false;
     return;
   }
   if (t.classList && t.classList.contains("modal")) {
     t.hidden = true;
-    if (t.id === "whiteboard-modal") state.wb.open = false;
     return;
   }
   if (t.closest("#drawer-backdrop")) { closeDetail(); return; }
@@ -2037,49 +1839,6 @@ document.addEventListener("click", function (e) {
   if (t.closest("[data-toggle-all]")) { state.showAll = t.checked; refresh(); return; }
   if (t.closest("[data-snap-frame]")) { setFrame(Number(t.closest("[data-snap-frame]").getAttribute("data-snap-frame"))); return; }
   if (t.closest("[data-note-jump]")) { jumpNote(t.closest("[data-note-jump]").getAttribute("data-note-jump")); return; }
-  if (t.closest("[data-wb-open]")) { openWhiteboard(t.closest("[data-wb-open]").getAttribute("data-wb-open")); return; }
-  if (t.closest("[data-wb-item]")) {
-    const id = t.closest("[data-wb-item]").getAttribute("data-wb-item");
-    const item = state.whiteboards.find(function (w) { return w.id === id; });
-    if (item) openWhiteboard(item.scope, item);
-    return;
-  }
-  if (t.closest("[data-wb-scope]")) {
-    state.wb.scope = t.closest("[data-wb-scope]").getAttribute("data-wb-scope");
-    updateWbScopeUi();
-    return;
-  }
-  if (t.closest("[data-wb-tool]")) {
-    state.wb.tool = t.closest("[data-wb-tool]").getAttribute("data-wb-tool");
-    renderWbTools();
-    return;
-  }
-  if (t.closest("[data-wb-color]")) {
-    state.wb.color = t.closest("[data-wb-color]").getAttribute("data-wb-color");
-    renderWbTools();
-    return;
-  }
-  if (t.closest("[data-wb-undo]")) {
-    if (!state.wb.undo.length) return;
-    state.wb.redo.push(JSON.stringify(state.wb.shapes));
-    state.wb.shapes = JSON.parse(state.wb.undo.pop());
-    redrawWhiteboard();
-    return;
-  }
-  if (t.closest("[data-wb-redo]")) {
-    if (!state.wb.redo.length) return;
-    state.wb.undo.push(JSON.stringify(state.wb.shapes));
-    state.wb.shapes = JSON.parse(state.wb.redo.pop());
-    redrawWhiteboard();
-    return;
-  }
-  if (t.closest("[data-wb-clear]")) {
-    state.wb.undo.push(JSON.stringify(state.wb.shapes));
-    state.wb.shapes = [];
-    redrawWhiteboard();
-    return;
-  }
-  if (t.closest("[data-wb-save]")) { saveWhiteboard(); return; }
   if (t.closest("[data-draw-tool]")) { state.drawTool = t.closest("[data-draw-tool]").getAttribute("data-draw-tool"); refresh(); return; }
   if (t.closest("[data-draw-color]")) { state.drawColor = t.closest("[data-draw-color]").getAttribute("data-draw-color"); refresh(); return; }
   if (t.closest("[data-draw-undo]")) { undoDraft(); return; }
@@ -2125,10 +1884,6 @@ document.addEventListener("input", function (e) {
   if (t.id === "draw-text-input") { state.drawText = t.value; return; }
   if (t.id === "draw-width") { state.drawWidth = Number(t.value); return; }
   if (t.id === "draw-font") { state.drawFont = Number(t.value); return; }
-  if (t.id === "wb-size") { state.wb.width = Number(t.value); return; }
-  if (t.id === "wb-font") { state.wb.font = Number(t.value); return; }
-  if (t.id === "wb-text-input") { state.wb.textLabel = t.value; return; }
-  if (t.id === "wb-text") { state.wb.text = t.value; return; }
   if (t.id === "frame-slider") { setFrame(Number(t.value)); return; }
 });
 document.addEventListener("change", function (e) {
@@ -2139,7 +1894,6 @@ document.addEventListener("change", function (e) {
 });
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") {
-    if (!$("whiteboard-modal").hidden) { closeWhiteboard(); return; }
     if (!$("help-modal").hidden) { $("help-modal").hidden = true; return; }
     if (!drawer.hidden) { closeDetail(); return; }
     if (!popover.hidden) { hidePopover(); return; }
@@ -2151,10 +1905,6 @@ document.addEventListener("keydown", function (e) {
       e.preventDefault();
       addComment(e.target.getAttribute("data-comment-input"));
     }
-    return;
-  }
-  if (!$("whiteboard-modal").hidden) {
-    if (e.key === "w" || e.key === "W") closeWhiteboard();
     return;
   }
   if (!$("help-modal").hidden) return;
@@ -2172,12 +1922,6 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Tab") {
     e.preventDefault();
     toggleMode();
-    return;
-  }
-  const k = e.key.toLowerCase();
-  if (k === "w") {
-    if (!$("whiteboard-modal").hidden) closeWhiteboard();
-    else openWhiteboard(state.mode === "draw" ? "frame" : "global");
     return;
   }
   if (e.key === "?") { $("help-modal").hidden = false; return; }

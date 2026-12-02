@@ -9,7 +9,6 @@ from .webapp import (
     ANNOTATION_BODY_BYTES,
     BINDINGS_BODY_BYTES,
     PAGE_ID_RE,
-    WHITEBOARD_BODY_BYTES,
     HttpError,
     _input_app,
 )
@@ -167,21 +166,6 @@ def route(
                     "method_not_allowed",
                     f"{method} is not allowed here",
                 )
-            if sub == "whiteboards":
-                if method == "GET":
-                    return web._send_json(
-                        HTTPStatus.OK,
-                        web.app.whiteboards_payload(session_id),
-                    )
-                if method == "POST":
-                    body = web._read_json_body(WHITEBOARD_BODY_BYTES)
-                    status, payload = web.app.save_whiteboard(session_id, body)
-                    return web._send_json(status, payload)
-                raise HttpError(
-                    HTTPStatus.METHOD_NOT_ALLOWED,
-                    "method_not_allowed",
-                    f"{method} is not allowed here",
-                )
             handlers = {
                 "timeline": web.app.timeline_payload,
                 "diffs": web.app.diffs_payload,
@@ -231,12 +215,6 @@ def route(
                     "method_not_allowed",
                     f"{method} is not allowed here",
                 )
-            if sub == "whiteboards":
-                web._require(method, ("DELETE",))
-                status, payload = web.app.delete_whiteboard(
-                    session_id, unquote(parts[4])
-                )
-                return web._send_json(status, payload)
             raise HttpError(
                 HTTPStatus.NOT_FOUND, "not_found", f"unknown path: {path}"
             )
@@ -248,7 +226,6 @@ def route(
         path.startswith("/frames/")
         or path.startswith("/snapshots/")
         or path.startswith("/regions/")
-        or path.startswith("/whiteboards/")
     ):
         web._require(method, ("GET",))
         kind = path.strip("/").split("/")[0]

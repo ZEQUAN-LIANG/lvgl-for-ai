@@ -119,6 +119,7 @@ def _stage_legacy_app(repo: Path, target: Path) -> None:
     for name in ("app.c", "app.h", "app_registry_lookup.h", "lvgl_compat.h"):
         shutil.copy2(source / name, target / name)
     shutil.copytree(source / "test_ui", target / "test_ui")
+    shutil.copytree(source / "objects_probe", target / "objects_probe")
 
 
 def _release_build_dir(repo: Path, version: str) -> Path:

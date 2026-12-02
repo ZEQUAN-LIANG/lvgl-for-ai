@@ -456,16 +456,10 @@ static const intro_seg_t intro_seg_evidence_32[] = {
     {"build commands and compiler output", INTRO_F_MONO_9},
 };
 static const intro_seg_t intro_seg_evidence_33[] = {
-    {"├── annotations.json       ", INTRO_F_MONO_9},
+    {"└── annotations.json       ", INTRO_F_MONO_9},
 };
 static const intro_seg_t intro_seg_evidence_34[] = {
     {"human annotations (optional)", INTRO_F_MONO_9},
-};
-static const intro_seg_t intro_seg_evidence_35[] = {
-    {"└── whiteboards.json       ", INTRO_F_MONO_9},
-};
-static const intro_seg_t intro_seg_evidence_36[] = {
-    {"whiteboards (optional)", INTRO_F_MONO_9},
 };
 static const intro_seg_t intro_seg_evidence_37[] = {
     {"CLI --JSON · LAST LINE", INTRO_F_MONO_7},
@@ -492,7 +486,7 @@ static const intro_seg_t intro_seg_evidence_44[] = {
     {"session_index", INTRO_F_MONO_9},
 };
 static const intro_seg_t intro_seg_evidence_45[] = {
-    {" returns the annotations / whiteboards index and key fields.", INTRO_F_BODY_10},
+    {" returns the annotations index and key fields.", INTRO_F_BODY_10},
 };
 static const intro_seg_t intro_seg_evidence_46[] = {
     {"02", INTRO_F_MONO_7},
@@ -576,8 +570,6 @@ static const intro_text_t intro_text_evidence[] = {
     {176, 831, 168, 0, intro_seg_evidence_32, 1, 0x5c7284, 255, 0, 0},
     {42, 847, 134, 0, intro_seg_evidence_33, 1, 0xc6d8e5, 255, 0, 0},
     {176, 847, 139, 0, intro_seg_evidence_34, 1, 0x5c7284, 255, 0, 0},
-    {42, 863, 134, 0, intro_seg_evidence_35, 1, 0xc6d8e5, 255, 0, 0},
-    {176, 863, 109, 0, intro_seg_evidence_36, 1, 0x5c7284, 255, 0, 0},
     {42, 901, 97, 0, intro_seg_evidence_37, 1, 0x38bdf8, 255, 0, 0},
     {42, 917, 841, 716, intro_seg_evidence_38, 1, 0xa9c0d0, 255, 0, 2},
     {45, 970, 82, 0, intro_seg_evidence_39, 1, 0x38bdf8, 255, 1, 0},
@@ -605,7 +597,7 @@ static const intro_text_t intro_text_evidence[] = {
 };
 
 const intro_screen_t intro_screen_evidence = {
-    intro_bg_evidence, 48, intro_text_evidence, 61, 1329
+    intro_bg_evidence, 48, intro_text_evidence, 59, 1329
 };
 
 /* Generated from the browser layout at 800x600. Do not edit by hand. */
@@ -635,7 +627,6 @@ static const intro_bg_t intro_bg_inspector[] = {
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 28, 1023, 744, 59, 0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL},
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 28, 1081, 744, 1, 0x182734, 0x000000, 0x000000, 0x000000, 255, 0, 0, 0, 0, 0, 0, 0, 0, NULL},
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 28, 1094, 71, 19, 0x0a141e, 0x000000, 0x223746, 0x000000, 153, 0, 255, 1, 3, 0, 0, 0, 0, NULL},
-    {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 104, 1094, 71, 19, 0x0a141e, 0x000000, 0x223746, 0x000000, 153, 0, 255, 1, 3, 0, 0, 0, 0, NULL},
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 180, 1094, 68, 19, 0x0a141e, 0x000000, 0x223746, 0x000000, 153, 0, 255, 1, 3, 0, 0, 0, 0, NULL},
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 253, 1094, 78, 19, 0x0a141e, 0x000000, 0x223746, 0x000000, 153, 0, 255, 1, 3, 0, 0, 0, 0, NULL},
     {0, INTRO_ACT_NONE, INTRO_TAG_NONE, 255, 336, 1094, 68, 19, 0x0a141e, 0x000000, 0x223746, 0x000000, 153, 0, 255, 1, 3, 0, 0, 0, 0, NULL},
@@ -726,20 +717,8 @@ static const intro_seg_t intro_seg_inspector_25[] = {
 static const intro_seg_t intro_seg_inspector_26[] = {
     {"Single frame or time range. Each region stores a bbox, the raw crop and the annotated crop.", INTRO_F_BODY_10},
 };
-static const intro_seg_t intro_seg_inspector_27[] = {
-    {"03", INTRO_F_MONO_7},
-};
-static const intro_seg_t intro_seg_inspector_28[] = {
-    {"Whiteboard", INTRO_F_DISP_14},
-};
-static const intro_seg_t intro_seg_inspector_29[] = {
-    {"frame / range / global scopes. Text or labels are required; images and words reach AI together.", INTRO_F_BODY_10},
-};
 static const intro_seg_t intro_seg_inspector_30[] = {
     {"annotations.json", INTRO_F_MONO_7},
-};
-static const intro_seg_t intro_seg_inspector_31[] = {
-    {"whiteboards.json", INTRO_F_MONO_7},
 };
 static const intro_seg_t intro_seg_inspector_32[] = {
     {"timeline.ndjson", INTRO_F_MONO_7},
@@ -791,11 +770,7 @@ static const intro_text_t intro_text_inspector[] = {
     {28, 976, 8, 0, intro_seg_inspector_24, 1, 0x38bdf8, 255, 0, 0},
     {61, 977, 66, 0, intro_seg_inspector_25, 1, 0xe8f1f8, 255, 0, 0},
     {61, 999, 369, 0, intro_seg_inspector_26, 1, 0x8ea3b3, 255, 0, 0},
-    {28, 1035, 8, 0, intro_seg_inspector_27, 1, 0x38bdf8, 255, 0, 0},
-    {61, 1036, 70, 0, intro_seg_inspector_28, 1, 0xe8f1f8, 255, 0, 0},
-    {61, 1058, 376, 0, intro_seg_inspector_29, 1, 0x8ea3b3, 255, 0, 0},
     {35, 1099, 57, 0, intro_seg_inspector_30, 1, 0xb4c5d2, 255, 0, 0},
-    {111, 1099, 57, 0, intro_seg_inspector_31, 1, 0xb4c5d2, 255, 0, 0},
     {187, 1099, 54, 0, intro_seg_inspector_32, 1, 0xb4c5d2, 255, 0, 0},
     {260, 1099, 64, 0, intro_seg_inspector_33, 1, 0xb4c5d2, 255, 0, 0},
     {343, 1099, 54, 0, intro_seg_inspector_34, 1, 0xb4c5d2, 255, 0, 0},
@@ -806,7 +781,7 @@ static const intro_text_t intro_text_inspector[] = {
 };
 
 const intro_screen_t intro_screen_inspector = {
-    intro_bg_inspector, 33, intro_text_inspector, 39, 1187
+    intro_bg_inspector, 32, intro_text_inspector, 35, 1187
 };
 
 /* Generated from the browser layout at 800x600. Do not edit by hand. */
@@ -1222,7 +1197,7 @@ static const intro_seg_t intro_seg_start_23[] = {
     {"05", INTRO_F_MONO_7},
 };
 static const intro_seg_t intro_seg_start_24[] = {
-    {"# open the web inspector: live preview, replay, annotations, whiteboards", INTRO_F_MONO_7},
+    {"# open the web inspector: live preview, replay, annotations", INTRO_F_MONO_7},
 };
 static const intro_seg_t intro_seg_start_25[] = {
     {"python -I console/entrypoints/serve.py --open", INTRO_F_MONO_10},

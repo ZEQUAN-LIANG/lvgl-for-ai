@@ -213,11 +213,22 @@ class SessionIndexTest(unittest.TestCase):
         session = make_summary_session(
             self.root, display={"width": 390, "height": 450}
         )
+        (session / "whiteboards.json").write_text(
+            json.dumps(
+                {
+                    "schema": "lvgl-verify-loop-whiteboards-v1",
+                    "whiteboards": [{"id": "wb1", "text": "legacy"}],
+                }
+            ),
+            encoding="utf-8",
+        )
 
         index = session_index(session)
 
         self.assertEqual(tuple(index), INDEX_FIELDS)
         self.assertEqual(index["schema"], "lvgl-verify-loop-session-index-v1")
+        self.assertNotIn("whiteboards", index)
+        self.assertNotIn("whiteboards", index["counts"])
         self.assertEqual(index["session_id"], SESSION_NAME)
         self.assertEqual(index["session_dir"], str(session.resolve()))
         self.assertEqual(index["status"], "ok")

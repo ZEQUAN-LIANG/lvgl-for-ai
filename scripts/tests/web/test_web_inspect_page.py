@@ -96,6 +96,7 @@ class InspectPageTest(unittest.TestCase):
         self.assertEqual(
             model["bindingsUrl"], "/api/sessions/20260102-030405-abcd/bindings"
         )
+        self.assertNotIn("whiteboardsUrl", model)
 
     def test_page_keeps_one_style_one_script_one_dialog(self) -> None:
         session = make_session(

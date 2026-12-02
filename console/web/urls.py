@@ -28,10 +28,6 @@ def annotations_url(session_id: str) -> str:
     return f"/api/sessions/{quote(str(session_id))}/annotations"
 
 
-def whiteboards_url(session_id: str) -> str:
-    return f"/api/sessions/{quote(str(session_id))}/whiteboards"
-
-
 def region_url(session_id: str, image: str) -> str:
     filename = str(image).rsplit("/", 1)[-1]
     return f"/regions/{session_id}/{filename}"

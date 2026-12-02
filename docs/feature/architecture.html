@@ -22,7 +22,7 @@
   <a class="brand" href="#top" aria-label="回到页首">
     <span class="brand-mark" aria-hidden="true"></span>
     <span class="brand-name">LVGL Verify Loop</span>
-    <span class="brand-sub">架构说明 · v0.2.3</span>
+    <span class="brand-sub">架构说明 · v0.3.0</span>
   </a>
   <nav class="masthead-nav" aria-label="页内目录">
     <a href="#stack">分层</a>
@@ -151,7 +151,7 @@
           <text class="dg-mono-dim" x="785" y="332">只读证据的子命令</text>
           <rect class="dg-box" x="770" y="358" width="365" height="54"/>
           <text class="dg-mono" x="785" y="380">标注与绑定</text>
-          <text class="dg-mono-dim" x="785" y="400">annotations · whiteboards · bindings</text>
+          <text class="dg-mono-dim" x="785" y="400">annotations · bindings</text>
 
           <line class="dg-flow" x1="500" y1="120" x2="500" y2="222" marker-end="url(#dg-arrow)"/>
           <line class="dg-flow" x1="560" y1="276" x2="560" y2="290" marker-end="url(#dg-arrow)"/>
@@ -181,7 +181,7 @@
           <text class="dg-mono-bright" x="380" y="784">user/sessions/&lt;id&gt;/</text>
           <text class="dg-mono-dim" x="380" y="804">manifest · timeline · frames · objects</text>
           <text class="dg-mono-dim" x="380" y="822">frame_diffs · engine.log · build.log</text>
-          <text class="dg-mono-dim" x="380" y="840">annotations · whiteboards · bindings</text>
+          <text class="dg-mono-dim" x="380" y="840">annotations · bindings</text>
           <text class="dg-mono-dim" x="380" y="858">读者：CLI --json · 报告 · web 回放 · AI（经 session_index / Recording）</text>
 
           <path class="dg-flow" d="M735 317 H752 V470" marker-end="url(#dg-arrow)"/>
@@ -1008,7 +1008,7 @@
       <div class="board-head">
         <span class="board-k">图 04-B</span>
         <span class="board-t">一次会话的目录：每份文件只回答一种问题</span>
-        <span class="board-meta mono">12 个条目 · 4.0 MiB 帧 · 94 条回执</span>
+        <span class="board-meta mono">11 个条目 · 4.0 MiB 帧 · 94 条回执</span>
       </div>
       <div class="board-scroll">
         <svg viewBox="0 0 1000 440" role="img" aria-labelledby="session-title">
@@ -1058,11 +1058,6 @@
           <rect class="dg-box" x="320" y="246" width="210" height="26"/>
           <text class="dg-mono" x="332" y="263">annotations.json</text>
           <text class="dg-sub" x="556" y="263">普通标注 / 事件标注；单帧或区间</text>
-
-          <line class="dg-line" x1="282" y1="293" x2="320" y2="293"/>
-          <rect class="dg-box" x="320" y="280" width="210" height="26"/>
-          <text class="dg-mono" x="332" y="297">whiteboards.json</text>
-          <text class="dg-sub" x="556" y="297">frame / range / global 三种 scope</text>
 
           <line class="dg-line" x1="282" y1="327" x2="320" y2="327"/>
           <rect class="dg-box" x="320" y="314" width="210" height="26"/>
@@ -1134,8 +1129,8 @@
 
     <div class="inspect-rules">
       <article><h4>状态是算出来的</h4><p><span class="mono">ok</span> · <span class="mono">stale_anchor</span> · <span class="mono">event_gone</span> · <span class="mono">unbound</span>。绑定锚点是对象 path + 事件名；对象不在了就是 stale，事件没注册就是 gone。</p></article>
-      <article><h4>两种标注，一个画布</h4><p><kbd>Tab</kbd> 切换；普通标注只画画面，事件标注只写文字。正因互斥，白板永远不覆盖对象命中框。</p></article>
-      <article><h4>live 期间只读</h4><p>live 测试或录制时，两种标注都禁用；标注、白板、绑定写入一律返回 <span class="mono">409 live_active</span>。证据不能被事后篡改。</p></article>
+      <article><h4>两种标注，一个画布</h4><p><kbd>Tab</kbd> 切换；普通标注只画画面，事件标注只写文字。正因互斥，画面标注永远不覆盖对象命中框。</p></article>
+      <article><h4>live 期间只读</h4><p>live 测试或录制时，两种标注都禁用；标注、绑定写入一律返回 <span class="mono">409 live_active</span>。证据不能被事后篡改。</p></article>
     </div>
 
     <figure class="board" aria-labelledby="state-figcap">
@@ -1183,7 +1178,7 @@
           <text class="dg-mono-dim" x="648" y="288">没有业务描述与评论</text>
 
           <rect class="dg-lock" x="28" y="326" width="944" height="42"/>
-          <text class="dg-mono" x="44" y="352">live 测试 / 录制期间：两种标注都禁用；annotations / whiteboards / bindings 写入一律 409 live_active</text>
+          <text class="dg-mono" x="44" y="352">live 测试 / 录制期间：两种标注都禁用；annotations / bindings 写入一律 409 live_active</text>
         </svg>
       </div>
       <figcaption id="state-figcap">绑定锚点是对象 <span class="mono">path</span> 加事件名；每次打开会话重新求值，不把结果写回。真实回调由符号解析补上，解析不到时只留地址；<span class="mono">unbound</span> 表示没有记录，不是绑定失败。</figcaption>
@@ -1448,7 +1443,7 @@
       <p>你把 <span class="mono">user/app/**/*.c</span> 当作唯一真源；工具只保证一件事——你看到的每一帧，都是引擎真的画出来的。</p>
     </div>
     <div class="coda-sign">
-      <span class="mono">lvgl-verify-loop · v0.2.3 · win64</span>
+      <span class="mono">lvgl-verify-loop · v0.3.0 · win64</span>
       <span class="mono">session 20261130-144115-04cf · coffee · LVGL 9.6.0 · 800×600</span>
     </div>
   </section>

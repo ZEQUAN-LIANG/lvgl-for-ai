@@ -12,7 +12,7 @@ A headless LVGL runtime that runs your UI, drives it with virtual input and reco
 | You | AI |
 | --- | --- |
 | Give intent and reference visuals | Write the LVGL C code |
-| Circle problems on the screen (annotations, whiteboards) | Run scenarios; read frames, timeline, diffs and logs |
+| Circle problems on the screen (annotations) | Run scenarios; read frames, timeline, diffs and logs |
 | Set the acceptance criteria | Self-check, self-accept, then fix |
 
 The tool never prints pass/fail. Acceptance criteria come from you.
@@ -22,21 +22,21 @@ The tool never prints pass/fail. Acceptance criteria come from you.
 - **Real LVGL, no display needed.** Six versions (9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3) in one headless host.
 - **Virtual input and virtual time.** Clicks, drags, keys, encoder and a deterministic clock — no wall-clock flakiness.
 - **Every run leaves replayable evidence.** PNG frames (changed frames only), timeline, per-frame diff bboxes, and the engine log.
-- **A web inspector** at `127.0.0.1:8765`: live preview, session replay, and annotation/whiteboard tools for marking up problems on the actual screen.
+- **A web inspector** at `127.0.0.1:8765`: live preview, session replay, and annotation tools for marking up problems on the actual screen.
 - **No object tree, no `inspect`, no `set`.** Exact internal state is `printf`'d to `engine.log` by your C code and becomes evidence like everything else.
 - **Ships as a skill.** One zip carries prebuilt LVGL libraries and engines for all six versions; running them needs only Python 3.9+.
 
 ## Install
 
-Download a 0.2.3 bundle from [GitHub Releases](https://github.com/ZEQUAN-LIANG/lvgl-for-ai/releases) or [Gitee Releases](https://gitee.com/liang-zequan/lvgl-for-ai/releases):
+Download a 0.3.0 bundle from [GitHub Releases](https://github.com/ZEQUAN-LIANG/lvgl-for-ai/releases) or [Gitee Releases](https://gitee.com/liang-zequan/lvgl-for-ai/releases):
 
-- `lvgl-verify-loop-0.2.3-full-win64.zip` — all six LVGL versions and the viewer.
-- `lvgl-verify-loop-0.2.3-full-sifli-win64.zip` — the same bundle plus the SiFli tools.
+- `lvgl-verify-loop-0.3.0-full-win64.zip` — all six LVGL versions and the viewer.
+- `lvgl-verify-loop-0.3.0-full-sifli-win64.zip` — the same bundle plus the SiFli tools.
 
 Extract it as a personal Claude Code skill (Windows PowerShell):
 
 ```powershell
-Expand-Archive .\lvgl-verify-loop-0.2.3-full-win64.zip "$env:USERPROFILE\.claude\skills"
+Expand-Archive .\lvgl-verify-loop-0.3.0-full-win64.zip "$env:USERPROFILE\.claude\skills"
 ```
 
 The zip has a single top-level `lvgl-verify-loop\` folder, so this creates `%USERPROFILE%\.claude\skills\lvgl-verify-loop\SKILL.md`. For one project only, extract into that project's `.claude\skills\` instead. Right-click → **Extract All** works too.
@@ -84,14 +84,13 @@ user/sessions/<id>/
   engine.log             # runtime log; exact state is printf'd here by C code
   build.log              # actual build commands and compiler output
   annotations.json       # human annotations (optional)
-  whiteboards.json       # human whiteboards (optional; images in whiteboards/)
 ```
 
 `status: ok` means the session ended normally — not that the UI is correct. Whether it meets the acceptance criteria is decided by humans.
 
 Three things line up, and that is what makes a fix targeted rather than guessed:
 
-- **Annotations and whiteboards** — frame numbers, bboxes, ranges, text and labels in `annotations.json` and `whiteboards.json`. Whiteboards support single-frame, time-range and global scopes, and always require text or labels, so images and words reach AI together.
+- **Annotations** — frame numbers, bboxes, ranges and text in `annotations.json`. A single frame or a time range, with the image and the words reaching AI together.
 - **Your code** — `user/app/**/*.c` is the only source of truth; widget creation, `lv_obj_add_event_cb` bindings and state live in C.
 - **The run trace** — `timeline.ndjson` records the object name and class each input hit (`hit` / `hit_class`), and `frame_diffs.ndjson` records changed bboxes.
 
@@ -164,7 +163,7 @@ Prebuilt LVGL libraries let you run with just GCC installed (`--prebuilt`). The 
 ## Versions
 
 - Host default is LVGL 9.6, for daily preview and evidence collection; the bundled `intro` app targets 9.4+.
-- 0.2.3 publishes exactly two zips: `full` carries all six LVGL versions and their engines; `full-sifli` adds the SiFli tools. There is no per-version download step.
+- 0.3.0 publishes exactly two zips: `full` carries all six LVGL versions and their engines; `full-sifli` adds the SiFli tools. There is no per-version download step.
 - The bundled LVGL libraries were exported with GCC 15.2.0. Rebuilding user C through the prebuilt path requires the same GCC version; CMake/Ninja are only for LVGL source builds.
 - Inspect versions, or use source installation for a custom build:
 
