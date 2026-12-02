@@ -205,7 +205,8 @@ The engine links the bundled FreeType 2.13.2 with `LV_USE_FREETYPE=1` on every v
 - `chip-adapt/host/README.md`: shared host layer (jobs, HTTP/SSE, time helpers) and the standalone flasher page used by the ESP32 (esptool) and SiFli (sftool) hosts.
 - `chip-adapt/esp32/README.md`: ESP32-C6 board setup, host control page, desktop GUI and Arduino bring-up.
 - `chip-adapt/esp32/docs/arduino-perf-monitor.md`: ST7789 + LVGL rotation, flashing and `SHOT` verification notes.
-- `CONTEXT.md`: domain glossary.
+- `GLOSSARY.md`: domain glossary.
+- `docs/adr/`: architecture decision records.
 - `CLAUDE.md`: repository working notes for AI coding agents.
 
 ## License

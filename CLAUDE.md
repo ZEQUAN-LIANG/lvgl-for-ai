@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 每次会话先读
 
-1. `CONTEXT.md` — 领域术语表。中文回复；技术术语与代码标识符保持原形；必须使用术语表术语，不得使用 `_Avoid_` 列出的同义词（例如「场景热更新」而非「热重载」、「垂直切片」而非「MVP」、不要单说「模拟器」）。
+1. `GLOSSARY.md` — 领域术语表。中文回复；技术术语与代码标识符保持原形；必须使用术语表术语，不得使用 `_Avoid_` 列出的同义词（例如「场景热更新」而非「热重载」、「垂直切片」而非「MVP」、不要单说「模拟器」）。
 2. `docs/skill/SKILL.md`、`chip-adapt/docs/sifli.html` — skill 入口契约与 SiFli 导出边界；做 SiFli 相关改动前先读 `chip-adapt/sifli/README.md`。
 3. 写或改用户应用时读 `user/app/GUIDE.md`，按版本查 `docs/skill/api-nav/<version>.md`；应用分类（示例 / 工具自测 / 发布）见 `user/app/README.md`；环境准备与首次运行见 `README.md`。
 4. 写缩放、旋转、透明度或混合这类视觉效果前读 `docs/performance/README.md`（避免离屏层）。
@@ -131,6 +131,20 @@ python -I chip-adapt/esp32/host/perf/perf_gui.py
 - 构建依赖：预编译模式只需 GCC 与 `dist/lvgl/<version>`；源码模式还需要 CMake 3.20+、Ninja，首次构建需要拉取 `engine/third_party/` 的 zlib/libpng 源码。
 - 测试分三层，分类表在 `scripts/tests/run_tests.py`（`ENGINE_CLASSES` / `INTEGRATION_CLASSES`，按**类**而非模块，因为同一文件里混有快慢测试）。默认 `fast` 层约 65 s；`engine` 层跑真 engine 与真构建；`integration` 层跑发布包与预编译端到端。新增慢测试必须登记进分类表，否则会拖慢默认层。`verify.py` 与发布前回归用 `--tier all`。`LVGL_VERIFY_LOOP_TEST_TIER` 可改默认层。显式给出测试名时不做层过滤。
 
+## Agent skills
+
+### Issue tracker
+
+本地 markdown：issue 放在 `.scratch/<effort>/` 下。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+五类规范 triage 角色：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+单上下文：根目录 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。
+
 ## 架构
 
 **一条会话 = 一个 engine 进程 = 一个 `Runtime` 实例。** `Runtime.start()` 负责构建（默认）、启动 engine、读取 `ready` 并维护递增 `seq`；`stop()` 发送 `quit`，录制会话等待后台编码 drain。上下文管理器可用。
@@ -187,9 +201,23 @@ python -I chip-adapt/esp32/host/perf/perf_gui.py
 - 发布包不自带 Python：宿主机必须提供 Python 3.9+ 并在 PATH 上。改 `user/app/**/*.c` 后重新编译需要 GCC（MinGW-w64 64 位，版本与 `dist/lvgl/*/manifest.json` 一致，当前 15.2.0）；从 LVGL 源码构建需要 CMake 3.20+、Ninja 和 GCC。
 - Windows 双击启动器只负责拉起 `pythonw` / `pyw`；端口、URL、HTTP 与串口逻辑留在 Python。
 
+## 编码规则
+
+### 编码哲学
+
+编码遵循以下原则，冲突时永远先听 YAGNI 或者听用户的。
+
+#### YAGNI（Always implement things when you actually need them, never when you just foresee that you need them.）
+
+只为实现当前的用户故事（User Story）编写代码，不要为“以后可能会用到”编写任何功能、类、接口或配置。在原始定义中，任何未被当前迭代（Sprint）需求直接调用的代码，都被视为违背 YAGNI 的“过度工程（Overengineering）”。
+
+#### KISS（Keep It Simple, Stupid）
+
+一般贴合现有框架的设计理念；保持简单，先减后加，最小改动。
+
 ## 工作规则
 
-- 中文回复；使用 `CONTEXT.md` 术语。
+- 中文回复；使用 `GLOSSARY.md` 术语。
 - 改完 `.py` / `.c` / `.h` 后跑 `python -I scripts/lint.py check --files <改过的路径>`；项目级 PostToolUse hook 已配置为 check-only，不会自动改文件。
 - 写完 `.c` 里的视觉效果代码后跑 `python -I scripts/scan_lvgl_layers.py user/app/`；扫描器只报告离屏层触发位置与取值，不判失败，不接入 lint / verify / pre-commit。
 - **不写注释**：`comments` 检查禁止源码里的注释与 docstring（C 的 `//`、`/* */`，Python 的 `#` 与三种 docstring）。工具指令类注释例外：shebang、`# noqa:`、`# type:`、`# pragma:`、`// cppcheck-suppress`；需要说明设计时写进 `console/README.md` 或 `docs/`，不写进源码。

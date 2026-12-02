@@ -144,7 +144,7 @@ class ReleaseArtifactIntegrationTest(unittest.TestCase):
                 [path.name for path in published.iterdir() if path.is_file()],
                 ["SKILL.md"],
             )
-            self.assertFalse((published / "CONTEXT.md").exists())
+            self.assertFalse((published / "GLOSSARY.md").exists())
             self.assertTrue(
                 (published / "bin" / "LVGL-AI-Viewer.exe").is_file()
             )

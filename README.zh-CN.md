@@ -205,7 +205,8 @@ engine 在所有版本都链接随包 FreeType 2.13.2 并开启 `LV_USE_FREETYPE
 - `chip-adapt/host/README.md`：ESP32（esptool）与 SiFli（sftool）上位机共享的 host 基础模块与独立烧录页。
 - `chip-adapt/esp32/README.md`：ESP32-C6 板级说明、host 控制页、桌面 GUI 与 Arduino bring-up。
 - `chip-adapt/esp32/docs/arduino-perf-monitor.md`：ST7789 + LVGL 旋转、烧录与 `SHOT` 验证说明。
-- `CONTEXT.md`：领域术语表。
+- `GLOSSARY.md`：领域术语表。
+- `docs/adr/`：架构决策记录。
 - `CLAUDE.md`：AI 编码代理的仓库工作说明。
 
 ## 许可
