@@ -198,7 +198,7 @@ LVGL_VERIFY_LOOP_USER_APP_DIR="$PWD/chip-adapt/exports/sift_watch/src/app" \
 `lvgl_verify_loop_sdk.h` 用 `__has_include("littlevgl2rtt.h")` 判断环境：SDK 构建拿真实头，
 运行时验证拿 `sim_sifli.h`。桩只用于验证，不代表 EPIC、触摸或真实刷新行为。
 `sift_watch` 场景声明 390x450；两次运行都应得到 `status=ok`、`app=sift_watch`、
-`display=390x450`，并保留 timeline/snapshot 证据。
+`display=390x450`，并保留 timeline、frames/snapshots、objects.ndjson 等会话证据。
 
 `sift_watch/game/` 的 ZOMBIE 无尽尸潮也在这条共享源码路径里。它只写 RGB565
 framebuffer，不依赖 LVGL 9.5/9.6 API；`sift_watch_zombie.json` 覆盖进入游戏、手动瞄准、
@@ -226,7 +226,7 @@ LVGL_VERIFY_LOOP_USER_APP_DIR="$PWD/chip-adapt/exports/sift_watch/src/app" \
   图片符号、raw 源收集、导出副本自包含和错误路径。
 - 两次 headless 场景运行是手动验证步骤，不是测试套件的一部分：分别执行上文的源目录
   9.6 和导出副本 9.4 命令，以会话 `manifest.json` 的 `status=ok`、`app=sift_watch`、
-  `display=390x450` 以及保留的 timeline/snapshot 为证据。
+  `display=390x450`，以及保留的 timeline、frames/snapshots、objects.ndjson 等会话证据为准。
 - 需要 SDK 工具链：EZIP 解码、`scons` 固件构建/链接和真机显示。headless 通过只证明
   共享源码和本地静态资源回退可用，不等于设备验收。
 

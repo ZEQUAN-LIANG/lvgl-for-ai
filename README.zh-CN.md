@@ -7,12 +7,13 @@
 
 [English](README.md) | 简体中文
 
-一个 headless 的 LVGL 运行时：跑起你的界面，用虚拟输入驱动它，逐帧录下来。AI 写 LVGL 的 C，看见实际发生了什么，再对照你给的验收标准自检。以 Claude Code skill 形式发布。
+一个 headless 的 LVGL 运行时：跑起你的界面，用虚拟输入驱动它，逐帧录下来，连同每个对象上真实注册的事件。AI 写 LVGL 的 C，看见实际发生了什么，再对照你给的验收标准自检。以 Claude Code skill 形式发布。
 
 | 人 | AI |
 | --- | --- |
 | 给出意图与参考画面 | 写 LVGL 的 C 代码 |
-| 在画面上圈出问题（标注） | 跑场景，读帧、timeline、diff 与日志 |
+| 在画面上圈出问题（普通标注） | 跑场景，读帧、timeline、diff、对象/事件快照与日志 |
+| 点选对象，写业务描述、效果与评论（事件标注） | 按对象 `path` / 事件回读 C 代码，定位回调 |
 | 给出验收标准 | 按标准自检、自验收、再修正 |
 
 工具不输出 pass/fail；验收标准由人给出。
@@ -21,9 +22,10 @@
 
 - **真实 LVGL，不需要屏幕。** 一个 headless 宿主里跑六个版本：9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3。
 - **虚拟输入与虚拟时间。** 点击、拖拽、按键、编码器，以及一个确定性的时钟——没有墙钟带来的抖动。
-- **每次运行都留下可回放的证据。** PNG 帧（只存画面变化的帧）、timeline、逐帧 diff bbox、引擎日志。
-- **网页检视台** 在 `127.0.0.1:8765`：实时预览、会话回放，以及直接在真实画面上圈问题的标注工具。
-- **没有对象树、没有 `inspect`、没有 `set`。** 精确的内部状态由你的 C 代码 `printf` 到 `engine.log`，和其他产物一样进入证据。
+- **每次运行都留下可回放的证据。** PNG 帧（只存画面变化的帧）、timeline、逐帧 diff bbox、只读的对象/事件快照，以及引擎日志。
+- **网页检视台** 在 `127.0.0.1:8765`：实时预览、会话回放，以及直接在真实画面上圈问题的普通标注；切到事件标注可以点选对象，写业务描述、效果与评论。
+- **对象与事件只是一份只读快照。** 录制时每张保留帧记录对象、矩形、可见性与实际注册的事件 dsc；没有实时对象树、没有 `inspect`、没有 `set`。精确的内部状态由你的 C 代码 `printf` 到 `engine.log`，和其他产物一样进入证据。
+- **事件绑定可直接交给 AI。** 事件标注写入 `user/bindings/<app>.json`，锚点是对象 `path` 与事件名；AI 先读业务描述、效果和评论，再回读 `user/app/**/*.c` 定位回调。
 - **以 skill 形式发布。** 一个 zip 带齐六个版本的预编译 LVGL 库与 engine；运行只需要 Python 3.9+。
 
 ## 安装
@@ -79,6 +81,8 @@ user/sessions/<id>/
   manifest.json          # 状态、应用、分辨率、帧数
   timeline.ndjson        # 输入事件、帧区间、marks
   frame_diffs.ndjson     # 逐帧变化 bbox
+  objects.ndjson         # 每张保留帧的只读对象与事件快照
+  bindings.json          # 会话开始时 user/bindings/<app>.json 的快照（文件存在时）
   frames/                # 完整 PNG，只保留画面变化的帧
   snapshots/             # 命名快照
   engine.log             # 运行日志，精确状态由 C 代码 printf 到这里
@@ -88,13 +92,14 @@ user/sessions/<id>/
 
 `status: ok` 只表示这次会话正常结束了，不代表界面正确。是否满足验收标准，由人判定。
 
-三样东西对齐，修改才能有的放矢，而不是靠猜：
+四样东西对齐，修改才能有的放矢，而不是靠猜：
 
 - **标注** —— `annotations.json` 里的帧号、bbox、范围与文字。单帧或时间区间，图像和文字一起交给 AI。
+- **事件绑定** —— `user/bindings/<app>.json` 里的业务描述、效果与评论，锚点是对象 `path` 与事件名；会话开始时快照到 `bindings.json`。
 - **你的代码** —— `user/app/**/*.c` 是唯一源码真源；控件创建、`lv_obj_add_event_cb` 事件绑定与状态都在 C 里。
-- **运行轨迹** —— `timeline.ndjson` 记录每次输入命中的对象名与类型（`hit` / `hit_class`），`frame_diffs.ndjson` 记录画面变化 bbox。
+- **运行轨迹** —— `timeline.ndjson` 记录每次输入命中的对象名与类型（`hit` / `hit_class`），`frame_diffs.ndjson` 记录画面变化 bbox，`objects.ndjson` 记录对象树上实际注册的事件码与回调地址。
 
-于是 AI 能知道控件由哪段代码创建、事件绑到哪个回调、这次输入命中了谁、画面随后变了哪块。
+于是 AI 能知道控件由哪段代码创建、事件绑到哪个回调、这次输入命中了谁、画面随后变了哪块；事件标注里的业务描述和评论则告诉它这里应该发生什么。
 
 ## 多版本验证
 
@@ -201,6 +206,7 @@ engine 在所有版本都链接随包 FreeType 2.13.2 并开启 `LV_USE_FREETYPE
 - `user/app/GUIDE.md`：写用户应用。
 - `docs/performance/README.md`：避免离屏层的性能规则，以及只报告不判失败的 `scripts/scan_lvgl_layers.py` 扫描器。
 - `docs/skill/`：skill 入口契约 `SKILL.md` 与各版本 `api-nav/`。
+- `docs/feature/architecture.html`：架构说明页，逐层拆解一次真实会话；`docs/feature/object-event-bindings.md` 是对象/事件绑定检视的设计说明。
 - `chip-adapt/sifli/README.md` / `chip-adapt/docs/sifli.html`：SiFli 适配层与能力边界。
 - `chip-adapt/host/README.md`：ESP32（esptool）与 SiFli（sftool）上位机共享的 host 基础模块与独立烧录页。
 - `chip-adapt/esp32/README.md`：ESP32-C6 板级说明、host 控制页、桌面 GUI 与 Arduino bring-up。

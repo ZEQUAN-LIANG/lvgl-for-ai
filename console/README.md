@@ -11,10 +11,10 @@
 | 路径 | 内容 |
 | --- | --- |
 | `control/` | `Runtime`（一个实例 = 一个 engine 进程 = 一次会话）、`Recording`、构建、输入、证据 |
-| `web/` | 网页检视台：`ReplayModel`、`LiveSession`、routes、wire |
+| `web/` | 网页检视台：`ReplayModel`、`LiveSession`、routes、wire；普通标注 / 事件标注双模式（`mode_policy.py`） |
 | `appmgr/` | 应用管理：discovery、policy、scaffold、trash、views |
 | `assets/` | 字体/图片转换；`vendor/` 内置 freetype-py 与 pypng |
-| `entrypoints/` | `cli.py`、`serve.py`、`serve.pyw`、`assets_tool.py`、`session_report.py`、`feedback.py` |
+| `entrypoints/` | `cli.py`、`serve.py`、`serve.pyw`、`assets_tool.py`、`session_report.py`、`feedback.py`、`bindings.py` |
 | `paths.py` / `scenario.py` / `versions.py` / `digest.py` / `png_codec.py` | 共享模块 |
 
 `console/` 是 `sys.path` 根，包内使用裸导入：`control`、`web`、`appmgr`、`assets`、
@@ -39,6 +39,9 @@ python -I console/entrypoints/serve.py --open
 
 - 成功退出码 `0`，stdout 最后一行是会话目录；`manifest.json` 的 `status` 应为 `ok`。
 - 网页端默认地址 `http://127.0.0.1:8765/`；端口冲突时加 `--port 8766`。
+- 录制会话回放里用 `Tab` 切换普通标注 / 事件标注：普通标注只画画面；事件标注点选对象，
+  写业务描述、效果与评论，存 `user/bindings/<app>.json`。live 测试 / 录制期间两种标注
+  都不可用，写接口返回 409 `live_active`。
 - Windows 无控制台入口：双击 `bin/LVGL-AI-Viewer.exe`，或 `pythonw -I console/entrypoints/serve.pyw`。
 
 ## 依赖与构建方式
@@ -67,6 +70,10 @@ Windows 建议 MSYS2 UCRT64 的 MinGW-w64 GCC 15.2.0（与 SDK manifest 一致�
 - `timeline.ndjson`（schema `lvgl-verify-loop-timeline-v1`）、`frame_diffs.ndjson`
   （schema `lvgl-verify-loop-frame-diffs-v1`）：输入事件、虚拟时间、变化区域
 - `frames/`、`snapshots/`：保留帧与命名快照（只保存画面变化的帧）
+- `objects.ndjson`：每张保留帧一行只读对象快照，含 `path`、`klass`、`rect`、
+  `visible` 与实际注册的事件 dsc（事件码、回调地址）
+- `bindings.json`：会话开始时 `user/bindings/<app>.json` 的快照（文件存在时）；事件
+  标注的业务描述、效果与评论以对象 `path` + 事件名为锚点
 - `engine.log`、`build.log`、`annotations.json`
 - `live.rgba` 只在 live 预览期间存在，不进入证据
 
@@ -81,8 +88,10 @@ snapshot / end；`input` 行的 `source` 区分 `virtual`（场景注入）与 `
 比较（changed-only 跳过的帧不写行，所以 `prev_frame_no` 停在上次保存的帧）；
 reference 模式对每个保留帧都写行，与调用方给的参考像素比较。
 
-AI 读取顺序：`session_index` 的 counts → annotations 索引 → 按需打开整帧或
-局部图。保留策略：新会话创建后删除 `build_error` 会话，其余只留最新 10 条。
+AI 读取顺序：`session_index` 的 counts → annotations 索引 → `bindings.descriptions`
+（业务描述、效果、评论与对象 `path` / 事件）→ 按需打开整帧或局部图；完整对象索引
+用 `bindings.py list`，不要整读 `objects.ndjson`。保留策略：新会话创建后删除
+`build_error` 会话，其余只留最新 10 条。
 
 ## 环境变量
 
@@ -104,6 +113,10 @@ AI 读取顺序：`session_index` 的 counts → annotations 索引 → 按需�
 # 统一入口（run / report / serve / assets）
 python -I scripts/lvgl.py run --scenario user/scenarios/settings.json --json
 python -I scripts/lvgl.py assets doctor --json
+
+# 对象 / 事件绑定（业务描述与评论给 AI，对象索引给程序）
+python -I console/entrypoints/bindings.py descriptions --app objects_probe --json
+python -I console/entrypoints/bindings.py list --app objects_probe --json
 
 # 静态检查与格式化（ruff / clang-format / cppcheck / comments）
 python -I scripts/lint.py check --json

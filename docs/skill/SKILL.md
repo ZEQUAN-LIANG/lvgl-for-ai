@@ -108,9 +108,11 @@ python -I console\entrypoints\session_report.py context user\sessions\<id> --cli
 4. 聊天里的人类反馈用 `python -I console\entrypoints\feedback.py add` 写入，不手改
    `annotations.json`。
 5. 对象与事件：先读索引里的 `bindings.descriptions`（业务描述、效果、评论、对象
-   `path` / 事件），再按 `path` 回读 `user/app/**/*.c` 定位回调；完整对象索引走
-   `python -I console\entrypoints\bindings.py list --app <app> --json`，不要整读
-   `objects.ndjson`。中文评论用 `--text-file` 传入 UTF-8 文件。
+   `path` / 事件），再按 `path` 回读 `user/app/**/*.c` 定位回调。命令：
+   `python -I console\entrypoints\bindings.py descriptions --app <app> --json`；
+   完整对象索引走 `python -I console\entrypoints\bindings.py list --app <app> --json`，
+   不要整读 `objects.ndjson`。事件绑定存 `user/bindings/<app>.json`，由网页事件标注
+   或 `bindings.py comment` 维护；中文评论用 `--text-file` 传入 UTF-8 文件。
 
 退出码：`0` 正常结束；`1` build / link / crash；`2` harness、scenario、协议或环境
 错误。`status=ok` 只表示会话正常结束，不表示界面满足验收标准。精确状态只能用应用
@@ -140,9 +142,10 @@ C 代码 `printf` 到 `engine.log`。
 - **不输出 pass/fail、baseline、approval、acceptance**；验收标准由人类在对话中
   给出。
 - **没有证据不声称完成**：结论必须指向 `session_dir` 里的 manifest、build.log、
-  timeline、frames/snapshots。
-- **没有对象树、`inspect`、属性读取或 `set`**；精确状态只能由用户 C 代码
-  `printf` 到 `engine.log`，再做证据读取。
+  timeline、frame_diffs、frames/snapshots、objects.ndjson 或 bindings.json。
+- **没有实时对象树、`inspect`、属性读取或 `set`**；对象只在每张保留帧以只读快照
+  写入 `objects.ndjson`，供事件标注与证据读取。精确状态只能由用户 C 代码
+  `printf` 到 `engine.log`。
 - 改过 `user/app/*.c` 后必须用 `--build` 重新构建（需要 GCC）；`--no-build` 只用于
   运行当前 engine。
 - **普通控件不走离屏层**：不用 `transform_*`（缩放/旋转/斜切）、`opa_layered`、非
@@ -154,4 +157,5 @@ C 代码 `printf` 到 `engine.log`。
 - 写完视觉代码后跑 `python -I scripts/scan_lvgl_layers.py user/app/` 自查；它只报告
   位置与取值，不判失败（命中数不是失败信号）。
 - 只改 `user/app/` 与 `user/scenarios/`；不改 `console/`、`bin/` 或会话证据目录。
+  绑定文件 `user/bindings/<app>.json` 由网页事件标注或 `bindings.py` 维护，不手改。
 - 路径含空格或中文时，命令中的路径要用引号包住。

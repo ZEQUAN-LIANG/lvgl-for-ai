@@ -235,7 +235,7 @@
             <h4>阅读与呈现</h4>
             <ul>
               <li><b>session_index</b><small>CLI --json 与报告的唯一索引</small></li>
-              <li><b>Recording</b><small>只读回放；annotations 是唯一写入口</small></li>
+              <li><b>Recording</b><small>只读回放；annotations（普通标注）与 bindings（事件标注）是写入口</small></li>
               <li><b>web/</b><small>HTTP 外观；live 与 replay 分开走</small></li>
             </ul>
           </div>
@@ -1057,7 +1057,7 @@
           <line class="dg-line" x1="282" y1="259" x2="320" y2="259"/>
           <rect class="dg-box" x="320" y="246" width="210" height="26"/>
           <text class="dg-mono" x="332" y="263">annotations.json</text>
-          <text class="dg-sub" x="556" y="263">普通标注 / 事件标注；单帧或区间</text>
+          <text class="dg-sub" x="556" y="263">普通标注；单帧或区间</text>
 
           <line class="dg-line" x1="282" y1="327" x2="320" y2="327"/>
           <rect class="dg-box" x="320" y="314" width="210" height="26"/>
@@ -1449,7 +1449,7 @@
   </section>
 
   <footer class="colophon">
-    <p>本页的图像、数值与符号全部取自本仓库 <span class="mono">user/sessions/20261130-144115-04cf</span> 的真实录制：<span class="mono">frames/</span>、<span class="mono">timeline.ndjson</span>、<span class="mono">frame_diffs.ndjson</span>、<span class="mono">objects.ndjson</span>、<span class="mono">manifest.json</span>、<span class="mono">engine.log</span>。回调名由 <span class="mono">console/control/symbols.py</span> 以 <span class="mono">addr2line</span> 解析。</p>
+    <p>本页的图像、数值与符号取自真实录制 <span class="mono">user/sessions/20261130-144115-04cf</span>（历史样本，已不在当前保留策略内）：<span class="mono">frames/</span>、<span class="mono">timeline.ndjson</span>、<span class="mono">frame_diffs.ndjson</span>、<span class="mono">objects.ndjson</span>、<span class="mono">bindings.json</span>、<span class="mono">manifest.json</span>、<span class="mono">engine.log</span>。回调名由 <span class="mono">console/control/symbols.py</span> 以 <span class="mono">addr2line</span> 解析；检视卡片中的业务描述与效果是示意数据。</p>
     <p class="colophon-meta"><span class="mono">docs/feature/architecture.html</span> · 工具架构说明 · 2026-11-30</p>
   </footer>
 </main>

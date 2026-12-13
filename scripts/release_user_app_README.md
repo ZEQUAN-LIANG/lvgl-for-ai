@@ -43,7 +43,8 @@ bin\lvgl.cmd run --app <name> --idle
   `hit` 为空，只能看 `hit_class`。
 - `manifest.json` 的 `app` 记录本次选择，`display` 记录实际宽高；`engine.log`
   中 `[app] apps=...` 与 `[app] app=...` 可核对注册和选择。
-- 精确状态（checked / value / text / focus）只能用应用代码 `printf` 到
-  `engine.log`，没有对象树或属性读取接口。
+- 对象以保留帧的只读快照写进 `objects.ndjson`；没有实时对象树或属性读取接口。
+  精确状态（checked / value / text / focus）只能用应用代码 `printf` 到
+  `engine.log`。
 
 新增应用、资源生成与排错见 [GUIDE.md](GUIDE.md)。

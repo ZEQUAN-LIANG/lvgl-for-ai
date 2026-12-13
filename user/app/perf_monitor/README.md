@@ -157,6 +157,7 @@ python -I console/entrypoints/cli.py --lvgl 9.6 --scenario user/scenarios/perf_m
 - 横版切换依赖 LVGL display rotation；接固件壳时确认 `esp_lvgl_port` 的 flush
   路径与 panel 旋转设置一致。headless 横版预览请直接用 320×172 场景。
 - 屏幕没有触摸；本应用不创建按钮。
-- 所有精确数值都在应用自己的 `printf` 里；工具没有对象树 / `inspect` / `set`。
+- 所有精确数值都在应用自己的 `printf` 里；工具没有实时对象树 / `inspect` / `set`，
+  对象只在保留帧以只读快照写入 `objects.ndjson`。
 - 字体只含 ASCII + `°·↑↓`。线程柱最多 16 条；PC 端用 `thn` 告诉屏幕实际逻辑核数，
   屏幕按数量调整柱宽并隐藏多余槽位。

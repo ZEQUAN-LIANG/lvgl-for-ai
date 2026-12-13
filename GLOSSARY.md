@@ -33,7 +33,7 @@ _Avoid_: 渲染器、模拟器
 _Avoid_: 录像、操作记录
 
 **证据（Evidence）**：
-会话目录里可供引用的产物：`manifest.json`、`build.log`、`timeline.ndjson`、`frame_diffs.ndjson`、`engine.log`、`frames/`、`snapshots/`。
+会话目录里可供引用的产物：`manifest.json`、`build.log`、`timeline.ndjson`、`frame_diffs.ndjson`、`objects.ndjson`、`bindings.json`、`engine.log`、`frames/`、`snapshots/`、`annotations.json`。
 _Avoid_: 测试结果、日志
 
 **对象快照（Object snapshot）**：

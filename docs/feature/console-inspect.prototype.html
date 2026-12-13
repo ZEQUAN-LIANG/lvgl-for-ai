@@ -759,7 +759,7 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
     <span class="brand-mark" aria-hidden="true"></span>
     <span class="brand-name">LVGL 检视台</span>
   </div>
-  <span class="proto-chip">单页原型</span>
+  <span class="proto-chip" title="原型 mock：字段与状态为旧稿，实现见 docs/feature/object-event-bindings.md">单页原型 · mock</span>
   <form class="session-picker" onsubmit="return false">
     <label for="session-select">会话</label>
     <select id="session-select" data-toast="原型：切换会话会重载帧、timeline 和对象快照">
@@ -890,6 +890,7 @@ textarea.pinput { resize: vertical; min-height: 2.7rem; }
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal-head"><h3 id="help-title">帮助</h3><button class="icon-btn" type="button" data-close-modal aria-label="关闭">×</button></div>
     <p class="hint" style="margin:0">普通标注只画画面，不显示对象和事件；事件标注只查事件、写业务描述和评论，不显示画面标注。两者用 <kbd>Tab</kbd> 切换。</p>
+    <p class="hint" style="margin:0">这是原型：数据是 mock，绑定字段（<span class="mono">expected</span> / <span class="mono">effects</span>）和状态（<span class="mono">bound</span> / <span class="mono">missing</span>）为旧稿。实现的字段是 <span class="mono">business</span> / <span class="mono">effect</span>，状态是 <span class="mono">ok</span> / <span class="mono">stale_anchor</span> / <span class="mono">event_gone</span> / <span class="mono">unbound</span>。</p>
     <div class="help-list">
       <kbd>Tab</kbd><span>切换 普通标注 / 事件标注</span>
       <kbd>[ ]</kbd><span>上一帧 / 下一帧（也可用 ← →）</span>

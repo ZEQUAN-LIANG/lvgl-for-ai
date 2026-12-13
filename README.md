@@ -7,12 +7,13 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A headless LVGL runtime that runs your UI, drives it with virtual input and records every frame. AI writes the LVGL C, looks at what actually happened, and checks it against the acceptance criteria you set. Ships as a Claude Code skill.
+A headless LVGL runtime that runs your UI, drives it with virtual input and records every frame, together with the events actually registered on each object. AI writes the LVGL C, looks at what actually happened, and checks it against the acceptance criteria you set. Ships as a Claude Code skill.
 
 | You | AI |
 | --- | --- |
 | Give intent and reference visuals | Write the LVGL C code |
-| Circle problems on the screen (annotations) | Run scenarios; read frames, timeline, diffs and logs |
+| Circle problems on the screen (plain annotations) | Run scenarios; read frames, timeline, diffs, object/event snapshots and logs |
+| Pick objects and write business intent, effects and comments (event annotations) | Read back the C by object `path` / event to locate callbacks |
 | Set the acceptance criteria | Self-check, self-accept, then fix |
 
 The tool never prints pass/fail. Acceptance criteria come from you.
@@ -21,9 +22,10 @@ The tool never prints pass/fail. Acceptance criteria come from you.
 
 - **Real LVGL, no display needed.** Six versions (9.6 / 9.5 / 9.4 / 9.1 / 8.4 / 8.3) in one headless host.
 - **Virtual input and virtual time.** Clicks, drags, keys, encoder and a deterministic clock — no wall-clock flakiness.
-- **Every run leaves replayable evidence.** PNG frames (changed frames only), timeline, per-frame diff bboxes, and the engine log.
-- **A web inspector** at `127.0.0.1:8765`: live preview, session replay, and annotation tools for marking up problems on the actual screen.
-- **No object tree, no `inspect`, no `set`.** Exact internal state is `printf`'d to `engine.log` by your C code and becomes evidence like everything else.
+- **Every run leaves replayable evidence.** PNG frames (changed frames only), timeline, per-frame diff bboxes, read-only object/event snapshots, and the engine log.
+- **A web inspector** at `127.0.0.1:8765`: live preview, session replay, and plain annotations for marking up problems on the actual screen; switch to event annotations to pick objects and write business intent, effects and comments.
+- **Objects and events are a read-only snapshot.** Each retained frame records its objects, rects, visibility and the event dscs actually registered; there is no live object tree, no `inspect`, no `set`. Exact internal state is `printf`'d to `engine.log` by your C code and becomes evidence like everything else.
+- **Event bindings go straight to AI.** Event annotations are stored in `user/bindings/<app>.json`, anchored by object `path` and event name; AI reads the business intent, effects and comments first, then reads back `user/app/**/*.c` to locate the callback.
 - **Ships as a skill.** One zip carries prebuilt LVGL libraries and engines for all six versions; running them needs only Python 3.9+.
 
 ## Install
@@ -79,6 +81,8 @@ user/sessions/<id>/
   manifest.json          # status, app, resolution, frame count
   timeline.ndjson        # input events, frame spans, marks
   frame_diffs.ndjson     # per-frame changed bboxes
+  objects.ndjson         # read-only object/event snapshot for every retained frame
+  bindings.json          # snapshot of user/bindings/<app>.json at session start (if present)
   frames/                # full PNGs; only frames with visual changes
   snapshots/             # named snapshots
   engine.log             # runtime log; exact state is printf'd here by C code
@@ -88,13 +92,14 @@ user/sessions/<id>/
 
 `status: ok` means the session ended normally — not that the UI is correct. Whether it meets the acceptance criteria is decided by humans.
 
-Three things line up, and that is what makes a fix targeted rather than guessed:
+Four things line up, and that is what makes a fix targeted rather than guessed:
 
 - **Annotations** — frame numbers, bboxes, ranges and text in `annotations.json`. A single frame or a time range, with the image and the words reaching AI together.
+- **Event bindings** — business intent, effects and comments in `user/bindings/<app>.json`, anchored by object `path` and event name; snapshotted to `bindings.json` when the session starts.
 - **Your code** — `user/app/**/*.c` is the only source of truth; widget creation, `lv_obj_add_event_cb` bindings and state live in C.
-- **The run trace** — `timeline.ndjson` records the object name and class each input hit (`hit` / `hit_class`), and `frame_diffs.ndjson` records changed bboxes.
+- **The run trace** — `timeline.ndjson` records the object name and class each input hit (`hit` / `hit_class`), `frame_diffs.ndjson` records changed bboxes, and `objects.ndjson` records the event codes and callback addresses actually registered on the object tree.
 
-So AI can tell which code created a widget, which callback an event is bound to, who was hit, and which area changed afterwards.
+So AI can tell which code created a widget, which callback an event is bound to, who was hit, and which area changed afterwards; the business intent and comments in event annotations say what should have happened instead.
 
 ## Multi-version verification
 
@@ -201,6 +206,7 @@ The engine links the bundled FreeType 2.13.2 with `LV_USE_FREETYPE=1` on every v
 - `user/app/GUIDE.md`: writing user apps.
 - `docs/performance/README.md`: performance rules for avoiding off-screen layers, plus the `scripts/scan_lvgl_layers.py` notice-only scanner.
 - `docs/skill/`: the skill contract (`SKILL.md`) and per-version `api-nav/`.
+- `docs/feature/architecture.html`: the architecture page, dissecting one real session layer by layer; `docs/feature/object-event-bindings.md` is the design note for object/event binding inspection.
 - `chip-adapt/sifli/README.md` / `chip-adapt/docs/sifli.html`: SiFli adaptation layer and capabilities.
 - `chip-adapt/host/README.md`: shared host layer (jobs, HTTP/SSE, time helpers) and the standalone flasher page used by the ESP32 (esptool) and SiFli (sftool) hosts.
 - `chip-adapt/esp32/README.md`: ESP32-C6 board setup, host control page, desktop GUI and Arduino bring-up.

@@ -94,7 +94,9 @@ void hello_create(void)
 - 入口签名是 `void <name>_create(void)`，不接收对象；用 `lv_screen_active()` 取
   engine 已创建好的活动屏幕，不要自己初始化 LVGL。
 - `app_set_name()` 命名当前 screen，`app_obj_set_name()` 命名控件；两者来自
-  `user/app/app.h`。9.2+ 才有对象名，命名后 timeline 的 `hit` 才会显示名字。
+  `user/app/app.h`。9.2+ 才有对象名，命名后 timeline 的 `hit` 才会显示名字，也决定
+  `objects.ndjson` 的 `path` 与事件标注锚点。未命名的段自动合成 `类#序号`，布局改动
+  后可能漂移。
 - `printf` 进入会话的 `engine.log`；需要立即看到时加 `fflush(stdout)`。
 - 所有应用变体编译进同一个二进制：非 `static` 全局符号要加应用前缀。
 
@@ -159,6 +161,10 @@ bin\lvgl.cmd serve
 
 网页端打开 `http://127.0.0.1:8765/`，顶部「应用」下拉会列出
 `user/scenarios/*.json` 中声明了 `app` 的应用；选中即切换预览。
+
+录制会话回放时，`Tab` 在普通标注 / 事件标注之间切换。事件标注点选对象后可以写
+业务描述、效果与评论，存到 `user/bindings/<app>.json`；AI 用
+`python -I console/entrypoints/bindings.py descriptions --app <app> --json` 读取。
 
 CLI 也支持 `--app hello --idle`（无场景，保持会话到 Ctrl+C）和 `--json`
 （stdout 只有一行摘要）。
@@ -236,7 +242,7 @@ lv_timer_create(tick_cb, 16, NULL);
 | 版本门 | 只在 9.4+ 使用的代码必须放进版本门，否则 9.1 / 8.x 构建会失败 |
 | 未知应用名会退出 | engine 打印 `[app] apps=...` 后 `exit(1)` |
 | 改过 C 不能用 `--no-build` | 预编译 engine 是旧产物 |
-| 没有对象树 / `inspect` / `set` | 精确状态只能在自己的 C 代码里 `printf` |
+| 没有实时对象树 / `inspect` / `set` | 对象以保留帧的只读快照写进 `objects.ndjson`；精确状态只能在自己的 C 代码里 `printf` |
 
 | 现象 | 先检查 |
 |---|---|

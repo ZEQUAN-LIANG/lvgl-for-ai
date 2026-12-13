@@ -8,7 +8,7 @@
 
 ## 1. 要解决的问题
 
-现在工具能给出渲染帧、timeline、diff 和 pointer 命中，但**没有对象级的语义**：
+在引入对象快照之前，工具只能给出渲染帧、timeline、diff 和 pointer 命中，**没有对象级的语义**：
 
 - 人看得到画面，不知道当前界面有哪些对象；
 - 知道某个区域点了会发生什么，但不知道它绑到了哪个函数、还有哪些事件；
@@ -63,7 +63,7 @@
 - 数据是 mock，实际回调名、文件行号、frame 都是示例。
 - 标注、业务描述、效果、评论只存在内存，刷新会丢；正式实现分别写入现有 annotations 证据和 `user/bindings/<app>.json`。
 - 原型没有接 engine，也没有真实对象快照；点击命中用的是 mock 的 `rect`。
-- 普通标注 / 事件标注的显示切换、标注画布都是前端交互；正式实现沿用 `page_render.py → MODEL_JSON` 和现有 annotations 路由，非录制态仍不可写。
+- 普通标注 / 事件标注的显示切换、标注画布都是前端交互；正式实现沿用 `page_render.py → MODEL_JSON`，普通标注走现有 annotations 路由，事件标注走 bindings 读 / 写接口；非录制态仍不可写。
 - 普通标注只画画面，不带对象/事件锚点；事件标注只写业务描述/效果/评论，不显示画面标注。两边不互相串。
 - 命名自动：对象有原生 `name` 就用原生，没有就用合成名；原型用 `search_btn` 演示 `lv_button#4` 和 `main_screen/header/lv_button#4`，不提供命名模式选择。
 - 标注画布用自写 Canvas 简化；正式页面继续用 Fabric.js，不引入第二套绘制库。
@@ -185,11 +185,11 @@ y = (clientY - stage.top)  / stage.height * display.height
 }
 ```
 
-- 会话开始时把当前文件快照到会话证据；会话中新增的评论写入 session evidence，并在保存时合并回应用文件。
+- 会话开始时把当前文件快照到会话证据 `bindings.json`；会话中新增的评论直接写入应用绑定文件（网页端事件标注或 `bindings comment`）。
 - 页面显示"当前文件 vs 会话快照"的差异，避免回看时被后续修改污染。
 - 锚点用 `path`；`alias` 是显示名，不参与匹配。
 
-### 4.4 命令与会话证据（建议）
+### 4.4 命令与会话证据
 
 页面不再提供 JSON 查看器或"查看 JSON"按钮；AI 直接调用命令或读会话证据。命令分工：
 
@@ -198,20 +198,20 @@ y = (clientY - stage.top)  / stage.height * display.height
 - `bindings comment`：写评论说明。
 
 ```bash
-python -I scripts/bindings.py descriptions --app xiaohongshu --json   # 给 AI：业务描述 + 效果 + 评论 + 锚点
-python -I scripts/bindings.py list --app xiaohongshu --json           # 给程序：完整对象索引
-python -I scripts/bindings.py get main_screen/header/tab_discover --json
-python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_CLICKED --text "这里要保留滚动位置"
+python -I console/entrypoints/bindings.py descriptions --app xiaohongshu --json   # 给 AI：业务描述 + 效果 + 评论 + 锚点
+python -I console/entrypoints/bindings.py list --app xiaohongshu --json           # 给程序：对象索引
+python -I console/entrypoints/bindings.py get main_screen/header/tab_discover --app xiaohongshu --json
+python -I console/entrypoints/bindings.py comment main_screen/header/tab_discover LV_EVENT_CLICKED --app xiaohongshu --text-file note.txt
 ```
 
-命令 / 证据输出示例（`descriptions` 是给 AI 的；`objects` 是程序索引；不是页面视图）：
+`descriptions` 只返回给 AI 的部分；完整对象表走 `list` / `get`。中文评论优先用
+`--text-file`，因为 `python -I` 在 Windows 上按 ANSI 代码页解码 argv。
+
+命令 / 证据输出示例（`descriptions` 是给 AI 的；不是页面视图）：
 
 ```json
 {
-  "session": "20261120-222307-6f48",
   "app": "xiaohongshu",
-  "frame": 12,
-  "ai_next": "按 path/event 回读 user/app/**/*.c，定位并修改回调",
   "descriptions": [
     {
       "path": "main_screen/feed_list/note_row_3/follow_btn_3",
@@ -220,10 +220,11 @@ python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_C
       "effect": "关注作者 / 刷新按钮",
       "comments": ["点击后闪了一下，又变回关注"]
     }
-  ],
-  "objects": [ { "id": "...", "bindings": [ "..." ] } ]
+  ]
 }
 ```
+
+只列有业务描述、效果或评论的绑定；没有内容的绑定不会出现在 `descriptions` 里。
 
 页面只展示人需要的内容：对象、事件、业务描述、效果、评论和标注；完整对象表只给程序/工具，不进入页面。
 
@@ -265,7 +266,7 @@ python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_C
 要点：
 
 - **事件码 `filter`**：9.1 公开；9.4–9.6 需要私有头；8.x 需要镜像结构。没有公开的 `lv_event_dsc_get_filter`。
-- **回调名**：运行时只有函数指针。构建是 `RelWithDebInfo`，可以用 `nm` / `addr2line` 把地址解析成函数名和 `user/app/...` 文件行；预编译构建的 exe 也保留 COFF 符号。ASLR 开启（`DYNAMIC_BASE + HIGH_ENTROPY_VA`），engine 要在 `ready` 里报一个已知函数地址或模块基址，Python 侧做地址平移。
+- **回调名**：运行时只有函数指针。构建是 `RelWithDebInfo`，可以用 `nm` / `addr2line` 把地址解析成函数名和 `user/app/...` 文件行；预编译构建的 exe 也保留 COFF 符号。当前构建实测未开 ASLR（`module_base` 固定 `0x400000`），engine 仍在 `ready` 里报模块基址，Python 侧做地址平移，将来开启 ASLR 也不改协议。
 - **内部回调**：枚举结果包含 LVGL 内部注册的回调（例如 observer 的 `unsubscribe_on_delete_cb`），不等于用户写的绑定。用符号来源/文件路径过滤，或单独标成"LVGL 内部"，不计入用户绑定。
 - **事件码名称**：9.4+ 有 `lv_event_code_get_name()`；9.1/8.x 用版本表。自定义事件用 `lv_event_register_id()` 注册，名称显示为未知。
 - **多版本**：9.2+ 有对象名；9.1/8.x 没有。8.x 的事件枚举需要镜像结构，必须加版本边界测试。
@@ -282,7 +283,7 @@ python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_C
 ### 5.4 证据与协议落点
 
 - engine：`engine/adapter/adapter.h` 新增只读快照接口；`adapter_9x.c` / `adapter_8x.c` 实现遍历、名字、属性、事件 dsc；`engine/core/main.c` / `session.c` / `timeline.c` 写证据。
-- 证据文件：`objects.ndjson` 一行一帧，`objects` 为该帧完整对象列表，不跨帧去重；`trees/<label>.json` 只作为 snapshot 的伴生快照。在 `console/control/session_schema.py` 登记 `ARTIFACT_FILES`，`recording.py` 读取，`evidence.py` 建索引，`session_report.py` 暴露。
+- 证据文件：`objects.ndjson` 一行一帧，`objects` 为该帧完整对象列表，不跨帧去重；本实现不写 `trees/<label>.json`。在 `console/control/session_schema.py` 登记 `ARTIFACT_FILES`，`recording.py` 读取，`evidence.py` 建索引，`session_report.py` 暴露。
 - 绑定与评论：新增 `console/control/bindings.py`（validate/save/merge），存 `user/bindings/<app>.json`；网页端通过现有 `routes.py → webapp.py → replay_model.py → page_render.py` 链路读取，不新增协议客户端。
 - 会话证据：`session_index` 增加 `bindings` 索引；AI 读取顺序与现有 annotations 一致：先读业务描述/评论，再按需打开对象帧。
 
@@ -303,7 +304,7 @@ python -I scripts/bindings.py comment main_screen/header/tab_discover LV_EVENT_C
   - live 测试 / 录制期间两种模式都不可用，模式按钮 `disabled` + 灰色，`Tab` 不切换（把 `Tab` 让给 LVGL 焦点键）；
   - 不可用模式不显示对象层、悬停框、选中框、对象卡片与详情抽屉；
   - 写入接口在 live 期间一律 409 `live_active`，`GET` 不受影响；停止后自动恢复。
-- 标注继续走现有 annotations 证据；对象和绑定走新的只读快照 + `user/bindings/<app>.json`。
+- 普通标注继续走 annotations；事件标注走 bindings（`user/bindings/<app>.json`）；对象与事件来自只读的 `objects.ndjson`。
 
 ### 5.6 与现有检视台网页的融合点
 
@@ -393,9 +394,8 @@ start "" "docs/feature/console-inspect.prototype.html"
 
 ## 9. 待定
 
-1. `bindings` 命令的具体路径/参数/返回 schema。
-2. 普通标注是否需要在文字里引用对象路径（当前不做，完全靠用户写的文字；事件信息只走事件标注）。
-3. 8.x 镜像结构和 9.4+ 私有头是否作为正式支持路径，还是只在开发树启用。
-4. 预编译模式是否统一加 `-g` 以便 `addr2line`。
-5. 对象快照是否要覆盖像素未变化的虚拟帧（当前只覆盖保留帧）；如果覆盖，证据体积和保留策略怎么控制。
-6. 标注方式是否写进 URL（例如 `?mode=event`）或会话状态；刷新后是否保持上次模式。
+1. 普通标注是否需要在文字里引用对象路径（当前不做，完全靠用户写的文字；事件信息只走事件标注）。
+2. 8.x 镜像结构和 9.4+ 私有头是否作为正式支持路径，还是只在开发树启用。
+3. 预编译模式是否统一加 `-g` 以便 `addr2line`。
+4. 对象快照是否要覆盖像素未变化的虚拟帧（当前只覆盖保留帧）；如果覆盖，证据体积和保留策略怎么控制。
+5. 标注方式是否写进 URL（例如 `?mode=event`）或会话状态；刷新后是否保持上次模式。
