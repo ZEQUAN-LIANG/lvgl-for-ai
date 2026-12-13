@@ -26,7 +26,7 @@ TRASH_ROOT = REPO_ROOT / "user" / ".trash"
 DEFAULT_SESSIONS_ROOT = REPO_ROOT / "user" / "sessions"
 
 DEFAULT_LVGL_VERSION = "9.6"
-TOOL_VERSION = "0.3.0"
+TOOL_VERSION = "0.3.1"
 
 
 def metadata_dir() -> Path:
